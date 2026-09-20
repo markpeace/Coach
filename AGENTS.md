@@ -16,7 +16,7 @@ Before implementation work, read in this order:
 4. the relevant current product/architecture contract
 5. only the code/tests relevant to the approved task
 
-For conversational behaviour, also read `skills/coach/SKILL.md` when the task touches onboarding, planning, workout interaction, progress/review or decision tracing.
+For private-runtime conversational behaviour, read `src/mcp/coach-context.ts` and `docs/architecture/private-mcp-plugin.md`. Read `skills/coach/SKILL.md` only when checking distribution/reference parity or future packaged Plugin behaviour.
 
 ## Source-of-truth rule
 
@@ -32,7 +32,7 @@ Linear controls active delivery and roadmap state for Coach. GitHub holds durabl
 - Each athlete may configure and name their Coach persona. Persona must not alter identity/data-security boundaries or core coaching safeguards.
 - The model supplies semantic interpretation, conversational reasoning and coaching judgement.
 - Product code owns durable trusted state, athlete scope, dates, goals, plans, exercise prescriptions, actuals, metrics, locations/equipment, validation, provenance and persistence.
-- The skill and app must not maintain competing memories. Both operate over the same durable athlete ledger/service layer.
+- MCP bootstrap guidance, any later distribution Skill and the web app must not maintain competing memories. All operate over the same durable athlete ledger/service layer.
 - A locked plan is an agreed baseline that may later be adapted; preserve the accepted baseline, current effective prescription and actual performance distinctly.
 - Athlete feedback, factual adaptations and Coach interpretation are different state types.
 - Coaching observations/hypotheses must be distinguished from established athlete facts and remain evidence-linked/retirable.
@@ -71,18 +71,22 @@ Current v2 sequencing is controlled by Linear. Do not implement future possibili
 The supported direction is:
 
 ```text
-Coach Agent Skill
-  behavioural workflow and coaching operating model
+Coach Preview custom Plugin
         ↓
-Private ChatGPT MCP app
-  bounded reads/writes
+Private ChatGPT MCP
+  short initialization instructions
+        ↓
+coach_get_context
+  versioned behavioural contract
+        ↓
+workflow/context + bounded state tools
         ↓
 shared Coach domain/service layer
         ↓
 durable PostgreSQL athlete ledger
 ```
 
-The skill guides behaviour; MCP tool descriptions define operation semantics; the domain/server layer enforces athlete isolation, validation, versions, idempotency and durable-state invariants.
+The private runtime behavioural contract is versioned with the MCP backend. MCP tool descriptions define operation semantics; the domain/server layer enforces athlete isolation, validation, versions, idempotency and durable-state invariants. The repository Skill is a distribution/reference form, not a private runtime dependency.
 
 The legacy `gpt/` package is migration/history material, not the active integration surface.
 

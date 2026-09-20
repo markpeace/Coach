@@ -36,8 +36,11 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 - `docs/architecture/mvp-technical-contract.md`: MVP v1 implementation/access/API contract; retain for compatibility/history where not superseded.
 - `docs/architecture/implemented-mvp.md`: delivered MVP v1 technical shape.
 - `docs/architecture/private-mcp-plugin.md`: private OAuth-protected ChatGPT MCP integration.
-- `docs/architecture/coach-skill.md`: MVP v2 skill/MCP/domain responsibility split and skill packaging decision.
-- `skills/coach/SKILL.md`: versioned Coach behavioural operating model.
+- `docs/architecture/private-mcp-plugin.md`: current private web Plugin → MCP bootstrap architecture and environment strategy.
+- `src/mcp/coach-context.ts`: current private runtime behavioural contract and revision.
+- `docs/architecture/coach-skill.md`: relationship between MCP runtime behaviour and the optional distribution/reference Skill.
+- `docs/architecture/chatgpt-plugin-packaging.md`: superseded September packaging experiment retained for history/future distribution context.
+- `skills/coach/SKILL.md`: distribution/reference form of the Coach behavioural specification.
 - `skills/coach/references/behavioral-acceptance.md`: behavioural scenarios used to detect conversational regressions.
 - `docs/operations/setup-and-deployment.md`: current Preview/Neon/Vercel operational topology.
 
@@ -53,10 +56,11 @@ The original project **First MVP: Persistent personal coach** remains relevant f
 
 MVP v2 priorities currently include:
 
-- explicit Coach skill / behavioural contract;
+- explicit versioned Coach MCP behavioural bootstrap;
 - safe non-destructive evolution of live athlete data;
 - structured decision traces and athlete diagnostic export;
-- richer modality-appropriate evidence ingestion;
+- reliable Coach Preview private runtime bootstrap through MCP initialization and `coach_get_context`;
+- automatic training-evidence ingestion is deferred to the separate post-MVP pathway;
 - selective progress visualisation;
 - integrated real-use validation.
 

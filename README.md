@@ -40,9 +40,11 @@ The original **First MVP: Persistent personal coach** project remains the live v
 
 - [`AGENTS.md`](AGENTS.md)
 - [`docs/SSOT.md`](docs/SSOT.md)
-- [`skills/coach/SKILL.md`](skills/coach/SKILL.md)
+- [`src/mcp/coach-context.ts`](src/mcp/coach-context.ts)
 - [`docs/architecture/coach-skill.md`](docs/architecture/coach-skill.md)
+- [`skills/coach/SKILL.md`](skills/coach/SKILL.md) (distribution/reference form)
 - [`docs/architecture/private-mcp-plugin.md`](docs/architecture/private-mcp-plugin.md)
+- [`docs/architecture/chatgpt-plugin-packaging.md`](docs/architecture/chatgpt-plugin-packaging.md)
 - [`docs/architecture/system-architecture.md`](docs/architecture/system-architecture.md)
 - [`docs/operations/setup-and-deployment.md`](docs/operations/setup-and-deployment.md)
 - [`docs/product/product-definition.md`](docs/product/product-definition.md)
@@ -58,11 +60,13 @@ Coach now separates conversational behaviour, tool capabilities and trusted stat
 ```text
 Athlete
   |
-  +--> ChatGPT + Coach Agent Skill
-  |      coaching behaviour, interpretation, judgement
+  +--> ChatGPT + Coach Preview Plugin
+  |      judgement, interpretation, conversation
   |             |
-  |             +--> private OAuth-protected Coach MCP app
-  |                        bounded athlete-scoped reads/writes
+  |             +--> private OAuth-protected Coach MCP
+  |                    initialization instructions
+  |                    coach_get_context
+  |                    workflow/context + bounded state tools
   |
   +--> responsive web application
          planning, workout execution, progress inspection, direct edits
@@ -73,9 +77,11 @@ Athlete
                                    +--> durable PostgreSQL athlete ledger
 ```
 
-The governing principle is **LLM-reasoned and code-grounded**. The model supplies coaching judgement and semantic interpretation. The skill guides the conversational workflow. Code owns trusted identity boundaries, durable facts, plans, actuals, metrics, validation, provenance and state history.
+The governing principle is **LLM-reasoned and code-grounded**. ChatGPT supplies coaching judgement and semantic interpretation. The MCP server supplies the versioned behavioural bootstrap and deterministic context tools. Code owns trusted identity boundaries, durable facts, plans, actuals, metrics, validation, provenance and state history.
 
 The legacy `gpt/` package remains migration/history material; OpenAPI Actions are not the supported conversational surface.
+
+During MVP validation the user-facing integration is **Coach Preview**, connected to the Preview MCP endpoint. Private runtime behaviour is bootstrapped through MCP initialization plus `coach_get_context`. The repository Skill is retained only as a distribution/reference form. **Coach** and **Coach MCP** remain reserved for the later production release.
 
 ## Live-data safety
 

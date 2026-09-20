@@ -1,95 +1,77 @@
-# Coach skill architecture
+# Coach behavioural contract and distribution Skill
 
 Status: Current for MVP v2
 
 ## Decision
 
-Coach has an explicit repository-owned Agent Skill that describes how the conversational coach should orchestrate the private Coach MCP app. The skill is versioned independently from the MCP server and domain schema so later diagnostic traces can record which behavioural contract was active.
+Coach’s private web runtime no longer depends on a separately activated Agent Skill.
 
-The governing split is:
+The runtime behavioural contract is versioned with the MCP backend and delivered in two layers:
 
 ```text
-Coach skill
-  behavioural workflow and conversational operating model
+Coach Preview custom Plugin
         ↓
-Private Coach MCP app
-  bounded reads/writes and operation semantics
+Coach Preview MCP
+        ↓
+short MCP initialization instructions
+        ↓
+coach_get_context
+        ↓
+workflow/context tools + bounded state tools
         ↓
 Coach domain service
-  athlete isolation, validation, versions, idempotency and invariants
         ↓
-Durable PostgreSQL athlete ledger
+durable athlete ledger
 ```
 
-The skill must improve behavioural consistency without becoming the only enforcement point for trusted state.
+The repository Skill at `skills/coach/SKILL.md` remains the portable distribution/reference form of the same behavioural specification. It may be useful for a later packaged or submitted Plugin, but private Coach correctness must not depend on Skill activation.
 
-## Package
+## Runtime source
 
-The skill lives at:
+The current private runtime contract lives in:
 
-`skills/coach/SKILL.md`
+- `src/mcp/coach-context.ts`: versioned behavioural contract, Preview identity and concise server instructions;
+- `src/mcp/server.ts`: MCP initialization instructions, `coach_get_context`, workflow/context tools and bounded writes;
+- domain/service code: athlete isolation, validation, versions, idempotency and durable-state invariants.
 
-and follows the open Agent Skills format used by OpenAI Skills: a skill directory with required `SKILL.md` YAML frontmatter plus Markdown instructions. Detailed behavioural scenarios live one level below at:
-
-`skills/coach/references/behavioral-acceptance.md`
-
-The skill is intentionally repository-owned even when a particular ChatGPT account or surface cannot install Personal Skills directly. This keeps the behavioural contract version-controlled and portable.
+The first runtime revision is `coach-mcp-bootstrap-v1`.
 
 ## Behavioural responsibilities
 
-The skill owns cross-tool behaviour such as:
+The contract preserves the v2 coaching principles discovered through real use:
 
 - explicit athlete selection and deliberate switching;
-- conversational onboarding to coaching sufficiency rather than schema completeness;
-- choosing the smallest trusted context read for the job;
-- context-led weekly planning and natural revision;
-- explicit lock and accepted post-lock adaptation;
-- conservative screenshot/file evidence interpretation;
-- making persistence visibly useful without narrating tool mechanics;
-- asking only decision-changing questions;
-- truthful write/failure handling;
-- deciding which conversational outcomes deserve durable state;
-- producing concise decision traces when that v2 capability is available.
+- onboarding to coaching sufficiency rather than schema completeness;
+- smallest trusted context read for the decision;
+- coherent planning rather than filling availability;
+- explicit plan lock and accepted post-lock adaptation;
+- baseline / effective prescription / actual separation;
+- conservative athlete-evidence handling;
+- persistence that visibly improves later coaching;
+- one decision-changing question rather than questionnaires;
+- truthful failure handling;
+- selective durable writes;
+- concise decision traces without hidden reasoning;
+- training scope rather than medical diagnosis.
 
-## What remains outside the skill
+## Runtime bootstrap rule
 
-The MCP/domain layers must continue to enforce:
+Bootstrap loads product behaviour, not athlete identity or athlete data.
 
-- authentication and authorization;
-- athlete-scoped object access and cross-athlete isolation;
-- validated operation shapes;
-- stale-version/conflict rules;
-- idempotency;
-- locked-plan baseline/current-version integrity;
-- relational/database integrity.
+After bootstrap, athlete-specific work must still establish the explicit athlete and then call the narrowest relevant context tool, for example `coach_get_planning_context`, `coach_get_today` or `coach_get_progress`.
 
-A prompt regression must not make those guarantees disappear.
+## Distribution Skill
 
-## Relationship to the legacy Custom GPT package
+`skills/coach/SKILL.md` should mirror the shared behavioural specification closely enough to support future packaged distribution. It is deliberately not the canonical private runtime authority.
 
-`gpt/instructions.md` and `gpt/acceptance-scenarios.md` are retained as migration/history material. Their strongest behavioural rules have been translated into the v2 skill, while real-athlete MVP validation added stronger emphasis on:
+Behavioural acceptance scenarios remain at `skills/coach/references/behavioral-acceptance.md` and should be used to detect regressions in both runtime and any later Skill distribution.
 
-- one-question-at-a-time onboarding;
-- stopping when enough context exists to coach credibly;
-- interaction economy and narrow context reads;
-- avoiding a database-form experience;
-- making persistence useful in normal coaching language;
-- structured decision-trace readiness rather than hidden reasoning capture.
+## Trust boundary
 
-OpenAPI Actions are not the active conversational integration. The supported connected surface remains the OAuth-protected private MCP app.
-
-## Verification
-
-`tests/coach-skill.test.ts` checks package/frontmatter basics and protects a small set of high-value behavioural contract statements from accidental removal. The richer scenarios in `skills/coach/references/behavioral-acceptance.md` remain behavioural acceptance material rather than unit-test substitutes.
-
-A full conversational validation still requires a host surface capable of applying the skill together with the Coach MCP app.
+Behavioural instructions never replace server enforcement. The domain/server layer continues to own authentication, athlete isolation, validation, optimistic-version conflict handling, idempotency, locked-plan integrity and relational integrity.
 
 ## Versioning
 
-The initial v2 skill version is `0.2.0`.
+Increment the MCP behavioural contract revision when a runtime behavioural change could materially alter coaching decisions or orchestration. Preview may move ahead of Production. Production must remain pinned until explicit promotion.
 
-Increment the skill version when a behavioural change could materially alter coaching decisions or orchestration. Editorial-only changes do not necessarily require a version bump. Decision traces should store the skill version only when it is reliably available to the runtime or explicitly supplied by the skill/tool contract.
-
-## Safety and privacy
-
-The skill must never request or persist hidden chain-of-thought. Material coaching decisions should eventually be represented by concise structured decision traces. Raw athlete data, exports, OAuth material and credentials remain runtime data and must never be committed to Git.
+The Skill may use its own packaging version, but its version must not be mistaken for the private runtime revision.
