@@ -1,126 +1,69 @@
 # ChatGPT plugin packaging
 
-Status: Packaging prepared; ChatGPT Build import and integrated use unverified
+Status: Superseded for private runtime; retained as historical context for future distribution
 
-## Decision
+## Current decision
 
-Coach uses an explicit Preview/Production split in ChatGPT.
-
-During MVP validation:
+The September 2026 experiment attempted to make private Coach depend on an integrated package containing:
 
 ```text
-Coach Preview plugin
-  + repository-owned Coach Skill
+Coach Preview Plugin
+  + repository Coach Skill
         ↓
-registered Preview workspace app
-  app id: asdk_app_6aa945279bc081919c667652d14c5646
-  intended display name: Coach Preview MCP
-        ↓
-stable preview/coach-mvp-owner /mcp endpoint
-        ↓
-real persistent Coach athlete ledger
+existing registered Coach Preview MCP app
 ```
 
-After a separate production release decision:
+That route proved unnecessary for private web operation and was difficult to verify reliably in the ChatGPT web surface.
+
+Coach now uses the simpler private runtime:
 
 ```text
-Coach plugin
-  + same canonical Coach Skill
+Coach Preview custom Plugin
         ↓
-Coach MCP production workspace app
+Coach Preview MCP
         ↓
-production /mcp endpoint
+MCP initialization instructions
         ↓
-preserved live Coach athlete ledger
+coach_get_context
+        ↓
+workflow/context + bounded state tools
 ```
 
-Preview and Production must never share an ambiguous plugin/app identity or endpoint.
+The Skill is no longer a private runtime dependency.
 
-## Repository package
+## Historical artefacts
 
-The repository root is the **Coach Preview** plugin root.
+The CCH-40 packaging experiment created repository plugin/app marketplace files for a combined Skill + existing-app package. Those files are intentionally removed in the MCP-bootstrap rebaseline branch so they cannot be mistaken for the supported runtime path.
 
-Files:
+The existing custom Plugin/MCP connection itself remains valid and is not being replaced by repository packaging.
 
-- `.codex-plugin/plugin.json`: current Codex/ChatGPT plugin manifest;
-- `.app.json`: required reference to the existing registered Preview app;
-- `skills/coach/SKILL.md`: canonical Coach behavioural Skill;
-- `skills/coach/references/behavioral-acceptance.md`: behavioural validation scenarios;
-- `.agents/plugins/marketplace.json`: proposed workspace marketplace containing the root Coach Preview plugin; import remains unverified.
+## Future distribution
 
-The manifest explicitly points `apps` to `./.app.json` and `skills` to `./skills/`. The Skill is read directly from the repository directory; no independently editable Build copy should be maintained. After any Skill change, sync/reinstall the plugin from its canonical GitHub source and verify the installed version before relying on the new behaviour.
+If Coach is later submitted or distributed as a packaged Plugin, the durable design is:
 
-This keeps `skills/coach/SKILL.md` as the only editable behavioural source and avoids a second plugin-specific copy.
+```text
+shared behavioural specification
+        ↓
+private runtime
+  MCP instructions
+  coach_get_context
+  workflow tools
+  tool metadata
 
-## Existing app binding
+        ↓ later
 
-The Preview plugin references the already registered custom app:
-
-`asdk_app_6aa945279bc081919c667652d14c5646`
-
-The app reference is:
-
-```json
-{
-  "apps": {
-    "coach-preview": {
-      "id": "asdk_app_6aa945279bc081919c667652d14c5646",
-      "required": true
-    }
-  }
-}
+published Plugin
+  same MCP server
+  + bundled Skill if useful
 ```
 
-The app ID is not a credential. The reference does not create an app, grant permissions or bypass authentication. Workspace app access, OAuth and action controls remain authoritative.
+At that point a fresh packaging/submission design should be produced against the then-current ChatGPT Plugin requirements rather than reviving the September experiment unchanged.
 
-The same app ID is now displayed as **Coach Preview MCP**. Its existing OAuth connection and app-specific **Allow all actions** setting were observed on 19 September 2026.
+## Environment identity
 
-## Why there is no mcp.json
+Preview and Production remain separate:
 
-Do not add `mcp.json`, `.mcp.json` or an inline MCP declaration to the workspace plugin.
+- **Coach Preview** → Preview MCP → Preview behavioural revision → Preview data.
+- **Coach** → Production MCP → pinned production behavioural revision → Production data.
 
-The registered custom app already owns the remote MCP connection, OAuth, workspace availability and action controls. The plugin references that app through `.app.json`.
-
-Imported plugins that declare MCP servers directly can be marked Desktop only. The existing-app binding is the intended ChatGPT workspace route.
-
-## GitHub marketplace
-
-The repository marketplace lives at:
-
-`.agents/plugins/marketplace.json`
-
-It contains one local source entry for `coach-preview`, intended to point to the repository root. Source-path resolution remains to be verified in Build.
-
-The exact GitHub marketplace import route and root-relative source path still need to be exercised in ChatGPT Build. The current Work tool registry has no callable Build/import/install tool, so repository packaging alone is not evidence of an installed integrated plugin. After a successful import, pin the installed source/commit and record the plugin ID in CCH-40. Future sync should use the authoritative branch chosen after acceptance.
-
-Importing/syncing plugin content does not alter the referenced app's existing permissions or authentication.
-
-## Naming contract
-
-Validation:
-
-- plugin: **Coach Preview**
-- connected workspace app: **Coach Preview MCP** (rename target; current app ID fixed above)
-- MCP/web host: stable `preview/coach-mvp-owner` branch alias
-- data: real persistent Coach Neon ledger
-
-Reserved for release:
-
-- plugin: **Coach**
-- connected workspace app: **Coach MCP**
-- host: production Vercel endpoint
-
-Do not create the production plugin/app, promote Vercel Production, or repoint the Preview app without a separate release approval.
-
-## CCH-40 workspace gate
-
-Repository packaging is complete once the current package imports successfully.
-
-The remaining workspace actions are deliberately small:
-
-1. import the GitHub marketplace/package from the CCH-40 branch using the current Build workflow;
-2. verify **Coach Preview** shows the Coach Skill and required existing app;
-3. install/enable it for the owner;
-4. run a representative read-only coaching check and confirm the stable Preview MCP app still authenticates normally.
-
-Do not retire any existing working integration until the imported **Coach Preview** plugin is proven.
+Never repoint one Plugin between environments.

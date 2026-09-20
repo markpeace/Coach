@@ -3,8 +3,7 @@ import { z, ZodError } from "zod";
 import { executeOperation } from "@/domain/service";
 import { DomainError } from "@/domain/invariants";
 import { decisionTraceSchema, isoDate, operationSchema, uuid } from "@/domain/contracts";
-
-const MCP_SERVER_VERSION="0.3.0";
+import { COACH_BEHAVIOURAL_CONTRACT, COACH_MCP_SERVER_VERSION, COACH_SERVER_INSTRUCTIONS } from "@/mcp/coach-context";
 const READ_OPERATIONS=new Set(["listAthletes","getAthleteContext","getPlanningContext","getPlan","getToday","getExerciseHistory","getProgress"]);
 const SPECIALIZED_WRITE_OPERATIONS=new Set(["recordDecisionTrace"]);
 const writeOperationSchema=operationSchema.refine(op=>!READ_OPERATIONS.has(op.operation)&&!SPECIALIZED_WRITE_OPERATIONS.has(op.operation),{message:"Use a dedicated Coach tool for read-only or specialized operations."});
@@ -36,8 +35,9 @@ async function call(input:unknown){try{return result(await executeOperation(inpu
 
 export function createCoachMcpHandler(){
  return createMcpHandler(()=>{
-  const server=new McpServer({name:"Coach",version:MCP_SERVER_VERSION,description:"Private persistent personal training coach backed by the Coach athlete ledger."});
+  const server=new McpServer({name:"Coach Preview",version:COACH_MCP_SERVER_VERSION,description:"Private persistent personal training coach backed by the Coach athlete ledger."},{instructions:COACH_SERVER_INSTRUCTIONS});
 
+  server.registerTool("coach_get_context",{description:"Load the current versioned Coach Preview behavioural contract before substantive Coach work. This bootstrap contains product authority, workflow guidance, interaction rules, decision-trace guidance, safety boundaries and the current runtime revision. It does not select an athlete or return athlete data.",inputSchema:z.object({}),annotations:{title:"Load Coach context",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async()=>result(COACH_BEHAVIOURAL_CONTRACT));
   server.registerTool("coach_list_athletes",{description:"List active Coach household athletes. Use this before athlete-specific work when the active athlete is not already explicit.",inputSchema:z.object({}),annotations:{title:"List Coach athletes",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async()=>call({operation:"listAthletes"}));
   server.registerTool("coach_get_athlete_context",{description:"Read durable context for one explicit athlete: persona, priorities, preferences, goals, events, locations/equipment and tracked metrics.",inputSchema:z.object({athleteId:uuid}),annotations:{title:"Read athlete context",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async({athleteId})=>call({operation:"getAthleteContext",athleteId}));
   server.registerTool("coach_get_planning_context",{description:"Read the compact context needed to plan an explicit athlete's week, including foundation, weekly constraints, recent actuals, metrics, prior review and active observations.",inputSchema:z.object({athleteId:uuid,weekStart:isoDate}),annotations:{title:"Read planning context",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>call({operation:"getPlanningContext",...args}));
@@ -48,7 +48,7 @@ export function createCoachMcpHandler(){
   server.registerTool("coach_record_decision_trace",{description:"Append one concise athlete-scoped diagnostic trace after a material coaching decision and after resulting object IDs/versions are known. Record user intent, evidence actually used, decision, concise rationale, uncertainty/assumptions and output refs. Never include hidden chain-of-thought or raw transcripts. Supply model metadata only when the host explicitly exposes it.",inputSchema:decisionTraceToolSchema,annotations:{title:"Record Coach decision trace",readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false}},async(args)=>call({
    operation:"recordDecisionTrace",
    ...args,
-   trace:{...args.trace,runtimeMetadata:{...args.trace.runtimeMetadata,mcpServerVersion:MCP_SERVER_VERSION}},
+   trace:{...args.trace,runtimeMetadata:{...args.trace.runtimeMetadata,mcpServerVersion:COACH_MCP_SERVER_VERSION}},
   }));
   server.registerTool("coach_write",{description:"Perform one validated Coach write operation using the existing athlete-scoped domain contract. Always use the explicit active athleteId for athlete-specific writes. Preserve expectedVersion values from the latest read. Every write requires an idempotencyKey; reuse a key only for an exact retry, otherwise generate a new key. Lock/adapt operations must only follow explicit athlete acceptance. Use coach_record_decision_trace for material decision traces.",inputSchema:writeOperationSchema,annotations:{title:"Update Coach state",readOnlyHint:false,destructiveHint:true,idempotentHint:true,openWorldHint:false}},async(op)=>call(op));
   return server;

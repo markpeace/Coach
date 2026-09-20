@@ -9,12 +9,12 @@ Coach is a multi-athlete product with an LLM-owned reasoning and evidence-unders
 ```text
 Athlete
    |
-   +--> Shared/private Custom GPT
+   +--> ChatGPT + private Coach Plugin
    |       conversation
    |       parsing / extraction
    |       interpretation / coaching judgement
    |               |
-   |               +--> bounded versioned Coach Action API
+   |               +--> Coach MCP bootstrap + bounded tools
    |
    +--> Responsive Coach application
            planning, workout execution, progress, direct edits
@@ -24,7 +24,7 @@ Athlete
                              +--> durable PostgreSQL athlete ledger
 ```
 
-The GPT and application must not maintain competing memories. Athlete facts, plans, actuals, metrics and persisted coaching insight live behind the shared application/API boundary.
+ChatGPT, MCP bootstrap guidance, any later distribution Skill and the application must not maintain competing memories. Athlete facts, plans, actuals, metrics and persisted coaching insight live behind the shared application/API boundary.
 
 ## Core intelligence principle
 
@@ -51,12 +51,12 @@ Coach is intended to follow the proven Alfred/Carme family pattern:
 - Vercel-hosted web application and server functions;
 - PostgreSQL, likely dedicated Neon boundaries;
 - schema/validation tooling such as Drizzle and Zod;
-- repository-controlled Custom GPT instructions and generated/versioned OpenAPI Actions;
+- repository-controlled MCP behavioural bootstrap, workflow/context tools and bounded state operations;
 - local/CI verification before meaningful remote deployment checkpoints.
 
 These are architecture directions rather than permission to copy another product's implementation wholesale. Exact authentication, deployment topology and data schema must be decided for Coach itself.
 
-No backend model API is required by default. The Custom GPT is the intelligence layer unless later evidence demonstrates a concrete need for additional model services.
+No backend model API is required by default. ChatGPT is the intelligence layer unless later evidence demonstrates a concrete need for additional model services.
 
 ## Identity model
 
@@ -74,7 +74,7 @@ The shared GPT needs a bounded way to establish who is currently speaking/being 
 
 The exact MVP authentication model is not yet frozen. Whatever implementation is chosen must make cross-athlete leakage difficult by construction and easy to test.
 
-## GPT responsibilities
+## ChatGPT responsibilities
 
 The Custom GPT owns semantic understanding and coaching intelligence. It may:
 
@@ -93,7 +93,7 @@ The Custom GPT owns semantic understanding and coaching intelligence. It may:
 - decide what concise coaching insight is useful to persist;
 - express the configured athlete-specific coach persona.
 
-The GPT must not:
+ChatGPT must not:
 
 - invent durable athlete facts when API state is unknown;
 - bypass athlete identity boundaries;
@@ -130,7 +130,7 @@ Code must not:
 - make progression or programming decisions;
 - create a second hidden coaching model alongside the GPT.
 
-Important domain invariants must not live only in React code or only in GPT instructions.
+Important domain invariants must not live only in React code or only in MCP behavioural instructions.
 
 ## Conceptual domain model
 
@@ -187,7 +187,7 @@ Structured session prescription such as duration/distance/intensity/interval gui
 
 Structured duration/intensity guidance and named Zwift workout support where relevant, with direct or conversational actual result entry in MVP.
 
-Athlete-provided evidence such as screenshots or supported uploaded workout files may also be interpreted by the GPT and written into the same actual/evidence model through bounded Actions.
+Athlete-provided evidence such as screenshots or supported uploaded workout files may also be interpreted by ChatGPT and written into the same actual/evidence model through bounded MCP writes.
 
 Future automatic activity ingestion should attach evidence to this same model rather than create a separate parallel activity product.
 
@@ -206,22 +206,22 @@ Do not hard-code the database around body weight alone. The same pattern should 
 
 ## Athlete-provided evidence
 
-Coach should support evidence arriving inside the GPT conversation where the current ChatGPT surface can inspect it.
+Coach should support evidence arriving inside ChatGPT conversation where the current ChatGPT surface can inspect it.
 
 Examples include:
 
 - screenshots from running, cycling or strength apps;
 - workout summaries;
-- exported workout files such as `.fit` when the GPT surface can inspect the uploaded file;
+- exported workout files such as `.fit` when ChatGPT surface can inspect the uploaded file;
 - other athlete-provided files/images containing training evidence.
 
-The GPT performs extraction and interpretation. It then sends only the useful structured facts, feedback associations and concise coaching insight to bounded Action endpoints.
+ChatGPT performs extraction and interpretation. It then sends only the useful structured facts, feedback associations and concise coaching insight to bounded MCP write operations.
 
 The backend validates that the proposed writes conform to the accepted schema, units, athlete scope and state invariants. It does not independently re-parse the source evidence to decide what it means.
 
 Source/provenance should identify that values were extracted from athlete-provided evidence. Raw evidence does not need to become part of the durable Coach ledger unless a later product decision establishes a reason to retain it.
 
-If the GPT cannot reliably inspect a particular uploaded format, it should say so and seek another representation rather than silently invent or delegate semantic parsing to an unplanned backend parser.
+If ChatGPT cannot reliably inspect a particular uploaded format, it should say so and seek another representation rather than silently invent or delegate semantic parsing to an unplanned backend parser.
 
 ## External evidence ingestion
 
@@ -282,15 +282,15 @@ Prefer task-oriented contracts such as:
 - read progress context;
 - manage locations/equipment/goals.
 
-Do not expose unrestricted generic CRUD to the GPT merely because it is easy to describe in OpenAPI.
+Do not expose unrestricted generic CRUD to ChatGPT merely because it is easy to describe in OpenAPI.
 
-The final Action set should be generated or verified against the same schemas used by the application wherever practical.
+The final MCP tool set should be generated or verified against the same schemas used by the application wherever practical.
 
 ## Cross-surface consistency
 
 The app and GPT are clients of the same trusted service layer.
 
-A change made through conversation should be visible in the app. A direct app edit should be visible to the GPT on its next bounded read. Conflicting/stale writes should fail predictably rather than silently overwrite important plan/workout state.
+A change made through conversation should be visible in the app. A direct app edit should be visible to ChatGPT on its next bounded read. Conflicting/stale writes should fail predictably rather than silently overwrite important plan/workout state.
 
 ## Privacy and observability
 

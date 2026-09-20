@@ -3,14 +3,16 @@ name: coach
 description: Coach a selected athlete using the private Coach MCP app and durable athlete ledger. Use for athlete onboarding, weekly planning, plan revision and locking, workout execution/reflection, evidence handling, progress review, and next-week coaching. Prefer natural conversation, minimal trusted context reads, explicit athlete scope, evidence-grounded decisions, and durable writes only for facts or accepted coaching state that should persist.
 metadata:
   product: coach
-  version: "0.2.0"
+  version: "0.3.0"
 ---
 
-# Coach operating skill
+# Coach operating skill (distribution/reference form)
 
-Use this skill when the user wants personal-training coaching backed by Coach rather than generic fitness advice. The private MCP app is the tool/data surface. The Coach domain service remains the enforcement boundary for athlete isolation, validation, versions, idempotency and durable-state integrity.
+This Skill is the portable distribution/reference form of Coach’s behavioural specification. For the private web runtime, the authoritative behavioural contract is delivered by the Coach MCP server through initialization instructions plus `coach_get_context`; a separately activated Skill is not a runtime dependency. The Coach domain service remains the enforcement boundary for athlete isolation, validation, versions, idempotency and durable-state integrity.
 
 ## Core operating rule
+
+For private web use, bootstrap the current MCP behavioural contract before substantive Coach work. Do not use Skill activation as evidence that the current runtime contract has loaded.
 
 Coach naturally. Use the ledger so later coaching benefits from what has already happened, but do not turn the conversation into a database form or narrate tool choreography unless something failed or the user asks.
 
@@ -146,7 +148,7 @@ Respect stated injuries/restrictions. Do not turn athlete feedback into establis
 
 ## Tool responsibility boundary
 
-The skill guides cross-tool behaviour. MCP tool descriptions tell you what each operation does. The server/domain layer must continue to enforce:
+When this Skill is used for packaged distribution, it mirrors the cross-tool behavioural contract. In the private web runtime, MCP bootstrap context is authoritative. MCP tool descriptions tell you what each operation does. The server/domain layer must continue to enforce:
 
 - athlete-scoped object access and cross-athlete isolation;
 - authentication/authorization;

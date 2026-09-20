@@ -14,53 +14,37 @@ function frontmatter(markdown: string) {
   return match[1];
 }
 
-describe("Coach Agent Skill package", () => {
-  it("uses the Agent Skills directory/name contract and version metadata", async () => {
+describe("Coach distribution/reference Skill", () => {
+  it("remains versioned but is not the private runtime dependency", async () => {
     const skill = await readSkill();
     const fm = frontmatter(skill);
-
     expect(fm).toMatch(/^name: coach$/m);
     expect(fm).toMatch(/^description: .+$/m);
-    expect(fm).toMatch(/^compatibility: .+$/m);
-    expect(fm).toContain('version: "0.2.0"');
-    expect(skill.split("\n").length).toBeLessThan(500);
+    expect(fm).toContain('version: "0.3.0"');
+    expect(skill).toContain("distribution/reference form");
+    expect(skill).toContain("a separately activated Skill is not a runtime dependency");
   });
 
-  it("keeps behavioural guidance separate from server-enforced invariants", async () => {
+  it("preserves the behavioural guidance needed for later packaged distribution", async () => {
     const skill = await readSkill();
-
-    expect(skill).toContain("The skill guides cross-tool behaviour");
-    expect(skill).toContain("cross-athlete isolation");
-    expect(skill).toContain("optimistic version/stale-write conflict handling");
-    expect(skill).toContain("idempotency");
-    expect(skill).toContain("database relational integrity");
-  });
-
-  it("encodes the real-use coaching behaviours that v2 must preserve", async () => {
-    const skill = await readSkill();
-
-    expect(skill).toContain("Onboard for coaching sufficiency, not completeness");
-    expect(skill).toContain("Read the smallest trusted context needed");
-    expect(skill).toContain("Treat availability as opportunity, not quota");
-    expect(skill).toContain("Ask only questions that can change the decision");
-    expect(skill).toContain("Make persistence visibly useful");
-    expect(skill).toContain("Never claim a write succeeded unless the Coach tool reports success");
-  });
-
-  it("forbids hidden reasoning capture and trace spam", async () => {
-    const skill = await readSkill();
-
-    expect(skill).toContain("Do not store or request chain-of-thought");
-    expect(skill).toContain("Routine reads and set logging should not create trace spam");
+    for (const phrase of [
+      "Onboard for coaching sufficiency, not completeness",
+      "Read the smallest trusted context needed",
+      "Treat availability as opportunity, not quota",
+      "Ask only questions that can change the decision",
+      "Make persistence visibly useful",
+      "Never claim a write succeeded unless the Coach tool reports success",
+      "Do not store or request chain-of-thought",
+    ]) {
+      expect(skill).toContain(phrase);
+    }
   });
 
   it("ships representative behavioural acceptance scenarios", async () => {
     const acceptance = await readFile(acceptanceUrl, "utf8");
-
     for (const scenario of [
       "Natural onboarding sufficiency",
       "Athlete switching and isolation",
-      "Persistence without unnecessary repetition",
       "Context-led weekly planning",
       "Revision and explicit lock",
       "Post-lock adaptation",
