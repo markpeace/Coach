@@ -181,16 +181,37 @@ export async function executeOperation(input: unknown): Promise<Result> {
     }
     case "getToday": {
       await ensureAthlete(op.athleteId);
-      const planRows = await db().select().from(plans).where(and(eq(plans.athleteId, op.athleteId), inArray(plans.status, ["draft", "locked"]))).orderBy(desc(plans.weekStart));
-      for (const plan of planRows) {
-        const state = await getPlanState(op.athleteId, plan.id);
-        const session = planPayloadSchema.parse(state.current.payload).sessions.find(s => s.date === op.date);
-        if (session) {
-          const [workout] = await db().select().from(workouts).where(and(eq(workouts.athleteId, op.athleteId), eq(workouts.planId, plan.id), eq(workouts.sessionKey, session.key))).limit(1);
-          return { date: op.date, plan, session, workout: workout ?? null, adapted: plan.baselineVersion !== null && plan.version !== plan.baselineVersion };
-        }
+      const matchingPlans = await db().select({ plan: plans, payload: planVersions.payload })
+        .from(plans)
+        .innerJoin(planVersions, and(
+          eq(planVersions.planId, plans.id),
+          eq(planVersions.athleteId, plans.athleteId),
+          eq(planVersions.version, plans.version),
+        ))
+        .where(and(
+          eq(plans.athleteId, op.athleteId),
+          inArray(plans.status, ["draft", "locked"]),
+          sql`${planVersions.payload}->'sessions' @> ${JSON.stringify([{ date: op.date }])}::jsonb`,
+        ))
+        .orderBy(desc(sql`${plans.status} = 'locked'`), desc(plans.weekStart));
+      if (!matchingPlans.length) {
+        return { athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
       }
-      return { date: op.date, session: null, missing: "No session planned for this date" };
+
+      const dayWorkouts = await db().select().from(workouts).where(and(
+        eq(workouts.athleteId, op.athleteId),
+        inArray(workouts.planId, matchingPlans.map(({ plan }) => plan.id)),
+      ));
+      const sessions = matchingPlans.flatMap(({ plan, payload }) => planPayloadSchema.parse(payload).sessions
+        .filter(session => session.date === op.date)
+        .map(session => ({
+          plan,
+          session,
+          workout: dayWorkouts.find(row => row.planId === plan.id && row.sessionKey === session.key) ?? null,
+          adapted: plan.baselineVersion !== null && plan.version !== plan.baselineVersion,
+        })));
+      // Keep the single-session fields for existing web and conversational clients.
+      return { athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
     }
     case "createExercise": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);

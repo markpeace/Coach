@@ -46,5 +46,85 @@ test("complete persistent coaching loop with explicit athlete isolation",async({
  await page.goto("/athlete");await page.getByLabel("Active athlete").selectOption(alex.id);await expect(page.getByRole("heading",{name:`Alex ${suffix}`})).toBeVisible();await expect(page.getByText("Coach Rowan")).toBeVisible();
  await page.goto("/plan");await page.getByLabel("Week starting").fill(week);await expect(page.getByText("accepted baseline v2")).toBeVisible();await expect(page.getByText("adapted",{exact:true})).toBeVisible();
  await page.goto("/today");await page.getByLabel("View date").fill("2026-09-14");await expect(page.getByText("Upper strength")).toBeVisible();
- await page.goto("/progress");await page.getByLabel("Review week starting").fill("2026-09-14");await expect(page.getByText(/sessions completed/)).toBeVisible();await expect(page.getByText("Review period: 2026-09-14 to 2026-09-20")).toBeVisible();
+ await expect(page.getByRole("button",{name:"View workout"})).toBeVisible();
+ await page.goto("/progress");await page.getByLabel("Week starting").fill("2026-09-14");
+ await expect(page.getByText("3 / 3",{exact:true})).toBeVisible();
+ await expect(page.getByText("2026-09-14 to 2026-09-20",{exact:true})).toBeVisible();
+});
+
+test("Today shows both agreed sessions ahead of an overlapping draft", async ({ page }) => {
+  await login(page);
+  const name = `Today fixture ${crypto.randomUUID().slice(0, 6)}`;
+  const athlete = await op(page, {
+    operation: "createAthlete", name, displayName: name, timezone: "Europe/London", idempotencyKey: key("athlete"),
+  });
+  const day = "2026-09-20";
+  const run = {
+    date: day, key: "morning", title: "Morning run", modality: "run", intendedStimulus: "Easy aerobic work",
+    durationMinutes: 25, prescription: { intensity: "Easy" },
+  };
+  const ride = {
+    date: day, key: "evening", title: "Evening ride", modality: "cycle", intendedStimulus: "Easy spinning",
+    durationMinutes: 30, prescription: { durationMinutes: 30, intensity: "Easy" },
+  };
+  const accepted = await op(page, {
+    operation: "createDraftPlan", athleteId: athlete.id, weekStart: "2026-09-14",
+    plan: { rationale: "Two sessions on Sunday", sessions: [run, ride] }, idempotencyKey: key("draft"),
+  });
+  await op(page, {
+    operation: "lockPlan", athleteId: athlete.id, planId: accepted.id, expectedVersion: 1,
+    confirmation: "lock", idempotencyKey: key("lock"),
+  });
+  const workout = await op(page, {
+    operation: "startWorkout", athleteId: athlete.id, planId: accepted.id,
+    sessionKey: run.key, expectedPlanVersion: 1, idempotencyKey: key("start"),
+  });
+  const draftOnly = "2026-09-21";
+  const proposal = await op(page, {
+    operation: "createDraftPlan", athleteId: athlete.id, weekStart: day,
+    plan: { rationale: "Proposed sessions", sessions: [
+      { ...run, title: "Proposed jog" },
+      { ...ride, date: draftOnly, title: "Proposed ride" },
+    ] }, idempotencyKey: key("draft"),
+  });
+
+  const today = await op(page, { operation: "getToday", athleteId: athlete.id, date: day });
+  expect(today.session.key).toBe(run.key);
+  expect(today.plan.id).toBe(accepted.id);
+  expect(today.workout.id).toBe(workout.id);
+  expect(today.sessions).toMatchObject([
+    { plan: { id: accepted.id }, session: { key: run.key }, workout: { id: workout.id } },
+    { plan: { id: accepted.id }, session: { key: ride.key }, workout: null },
+    { plan: { id: proposal.id }, session: { key: run.key }, workout: null },
+  ]);
+  const other = await op(page, {
+    operation: "createAthlete", name: "Other fixture", displayName: `Other ${name}`,
+    timezone: "Europe/London", idempotencyKey: key("athlete"),
+  });
+  const otherDay = await op(page, { operation: "getToday", athleteId: other.id, date: day });
+  expect(otherDay).toMatchObject({ session: null, sessions: [] });
+  await page.reload();
+  await page.getByLabel("Active athlete").selectOption(athlete.id);
+  const dateField = page.getByLabel("View date");
+  await dateField.fill(day);
+  const card = (title: string) => page.locator("section.card").filter({ has: page.getByRole("heading", { name: title }) });
+  await expect(card(run.title).getByRole("button", { name: "Resume workout" })).toBeVisible();
+  await expect(card("Proposed jog").getByRole("button", { name: "Review draft plan" })).toBeVisible();
+  await card(ride.title).getByRole("button", { name: "Start workout" }).click();
+  await expect(page.getByRole("heading", { name: ride.title })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Complete or close session" })).toBeVisible();
+
+  await page.goto("/today");
+  await dateField.fill(draftOnly);
+  await expect(page.getByRole("heading", { name: "Proposed ride" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start workout" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Review draft plan" }).click();
+  await expect(page.getByLabel("Week starting")).toHaveValue(day);
+  await expect(page.getByRole("button", { name: "Lock week" })).toBeVisible();
+  const stillDraft = await op(page, { operation: "getPlan", athleteId: athlete.id, planId: proposal.id });
+  expect(stillDraft.plan.status).toBe("draft");
+  expect(stillDraft.workouts).toHaveLength(0);
+  await page.goto("/today");
+  await dateField.fill("2026-10-15");
+  await expect(page.getByText("No session planned for this date")).toBeVisible();
 });

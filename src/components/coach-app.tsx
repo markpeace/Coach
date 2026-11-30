@@ -3,6 +3,7 @@
 import { cloneElement, isValidElement, useCallback, useEffect, useId, useState, type FormEvent, type ReactElement, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell, type Athlete } from "./app-shell";
+import type { PlanPayload } from "@/domain/contracts";
 
 type View = "today"|"plan"|"progress"|"athlete"|"workout";
 type ApiEnvelope = {ok:boolean;data?:any;error?:{code:string;message:string;details?:unknown}};
@@ -29,15 +30,18 @@ async function action(operation:Record<string,unknown>):Promise<any>{
 export function CoachApp({view}:{view:View}){
  const [athletes,setAthletes]=useState<Athlete[]>([]); const [athleteId,setAthleteId]=useState("");
  const [data,setData]=useState<any>(null); const [error,setError]=useState(""); const [message,setMessage]=useState(""); const [busy,setBusy]=useState(false);
- const [weekStart,setWeekStart]=useState(monday()); const [selectedDate,setSelectedDate]=useState(today());
  const router=useRouter(); const params=useSearchParams();
+ const [weekStart,setWeekStart]=useState(()=>{
+  const requested=view==="plan"?params.get("weekStart"):null;
+  return requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && Number.isFinite(Date.parse(requested)) ? requested : monday();
+ });
+ const [selectedDate,setSelectedDate]=useState(today());
  const loadAthletes=useCallback(async()=>{try{const list=await action({operation:"listAthletes"}) as Athlete[];setAthletes(list);const saved=localStorage.getItem("coach-athlete");const next=list.some(a=>a.id===saved)?saved:(list[0]?.id??"");setAthleteId(current=>current&&list.some(a=>a.id===current)?current:next??"");}catch(e){setError((e as Error).message)}},[]);
  const load=useCallback(async()=>{
   if(!athleteId){setData(null);return} setError("");
   try{
    if(view==="athlete")setData(await action({operation:"getAthleteContext",athleteId}));
    if(view==="plan")setData(await action({operation:"getPlan",athleteId,weekStart}).catch((e:any)=>e.code==="NOT_FOUND"?null:Promise.reject(e)));
-   if(view==="today")setData(await action({operation:"getToday",athleteId,date:selectedDate}));
    if(view==="progress")setData(await action({operation:"getProgress",athleteId,periodStart:weekStart,periodEnd:plusDays(weekStart,6),historyStart:plusDays(weekStart,-180)}));
    if(view==="workout"){
     const planId=params.get("planId");const sessionKey=params.get("sessionKey");if(!planId||!sessionKey)throw new Error("Workout link is incomplete");
@@ -46,16 +50,27 @@ export function CoachApp({view}:{view:View}){
     const session=plan.current.payload.sessions.find((s:any)=>s.key===sessionKey);setData({plan,session,workout});
    }
   }catch(e){setError((e as Error).message)}
- },[athleteId,params,selectedDate,view,weekStart]);
+ },[athleteId,params,view,weekStart]);
  useEffect(()=>{void loadAthletes()},[loadAthletes]);
- useEffect(()=>{if(athleteId){localStorage.setItem("coach-athlete",athleteId);void load()}},[athleteId,load]);
+ useEffect(()=>{
+  if(!athleteId)return;
+  localStorage.setItem("coach-athlete",athleteId);
+  if(view!=="today"){void load(); return}
+  let current=true;
+  setError("");
+  action({operation:"getToday",athleteId,date:selectedDate}).then(
+   result=>{if(current)setData(result)},
+   reason=>{if(current){setData(null);setError((reason as Error).message)}},
+  );
+  return ()=>{current=false};
+ },[athleteId,load,view,selectedDate]);
  async function run(work:()=>Promise<unknown>,success:string){setBusy(true);setError("");setMessage("");try{await work();setMessage(success);await load();await loadAthletes()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
  const selected=athletes.find(a=>a.id===athleteId);
  return <AppShell athletes={athletes} athleteId={athleteId} onAthlete={id=>{setAthleteId(id);setData(null);setMessage("")}}>
   {error&&<p className="error" role="alert">{error}</p>}{message&&<p className="success" role="status">{message}</p>}
   {view==="athlete"&&<AthleteView data={data} athleteId={athleteId} busy={busy} run={run}/>} 
   {view==="plan"&&<PlanView data={data} athleteId={athleteId} weekStart={weekStart} setWeekStart={setWeekStart} busy={busy} run={run}/>} 
-  {view==="today"&&<TodayView data={data} athlete={selected} date={selectedDate} setDate={setSelectedDate} router={router}/>} 
+  {view==="today"&&<TodayView data={data} error={error} athlete={selected} date={selectedDate} setDate={setSelectedDate} router={router}/>}
   {view==="workout"&&<WorkoutView data={data} athleteId={athleteId} busy={busy} run={run} router={router}/>} 
   {view==="progress"&&<ProgressView data={data} athleteId={athleteId} weekStart={weekStart} setWeekStart={setWeekStart} busy={busy} run={run}/>} 
  </AppShell>
@@ -118,8 +133,52 @@ function PlanView({data,athleteId,weekStart,setWeekStart,busy,run}:{data:any;ath
 
 function SessionCard({session,plan}:{session:any;plan:any}){return <article className="card session"><div className="spread"><span className="pill">{session.modality}</span><small className="muted">{session.durationMinutes} min</small></div><h3 style={{marginTop:12}}>{session.title}</h3><p><strong>{session.intendedStimulus}</strong></p><p className="muted">{session.coachCue}</p><details><summary>Prescription</summary><pre>{JSON.stringify(session.prescription,null,2)}</pre></details>{plan.status==="locked"&&<a className="button secondary" style={{marginTop:12}} href={`/workout?planId=${plan.id}&sessionKey=${encodeURIComponent(session.key)}`}>Start / resume</a>}</article>}
 
-function TodayView({data,athlete,date,setDate,router}:{data:any;athlete?:Athlete;date:string;setDate:(v:string)=>void;router:ReturnType<typeof useRouter>}){
- const session=data?.session;return <><section className="hero"><div><p className="eyebrow">Today · {athlete?.displayName??"No athlete selected"}</p><h1>{session?session.title:"A day with space."}</h1><p>{session?.intendedStimulus??data?.missing??"Select an athlete to see today's training."}</p></div><div className="card"><Field label="View date" name="today-date"><input id="today-date" type="date" value={date} onChange={e=>setDate(e.target.value)}/></Field></div></section>{session&&<section className="card accent"><div className="spread"><span className="pill">{session.modality}</span>{data.adapted&&<span className="pill adapted">adapted from baseline</span>}</div><h2 style={{marginTop:18}}>{session.durationMinutes} minutes · {session.intendedStimulus}</h2><p className="muted">{session.coachCue??session.rationale}</p><details><summary>Full prescription</summary><pre>{JSON.stringify(session.prescription,null,2)}</pre></details><button className="button" style={{background:"#d8ee75",color:"#174f3d",marginTop:18}} onClick={()=>router.push(`/workout?planId=${data.plan.id}&sessionKey=${encodeURIComponent(session.key)}`)}>{data.workout?.status==="in_progress"?"Resume workout":"Start workout"}</button>{data.workout&&<p><small>Status: {data.workout.status.replaceAll("_"," ")}</small></p>}</section>}</>
+type TodayEntry = {
+ plan: { id: string; weekStart: string; status: string };
+ session: PlanPayload["sessions"][number];
+ workout: { status: string } | null;
+ adapted: boolean;
+};
+type TodayData = { athleteId: string; date: string; sessions: TodayEntry[]; missing?: string };
+
+function TodayView({data,error,athlete,date,setDate,router}:{data:TodayData|null;error:string;athlete?:Athlete;date:string;setDate:(v:string)=>void;router:ReturnType<typeof useRouter>}){
+ const day=data?.date===date && data.athleteId===athlete?.id ? data : null;
+ const sessions=day?.sessions??[];
+ const single=sessions.length===1 ? sessions[0].session : null;
+ return <>
+  <section className="hero">
+   <div>
+    <p className="eyebrow">Today · {athlete?.displayName??"No athlete selected"}</p>
+    <h1>{single?.title??(sessions.length ? "Your sessions" : "Today’s training")}</h1>
+    {single && <p>{single.intendedStimulus}</p>}
+    {!error && !sessions.length && <p>{athlete ? day?.missing??"Loading sessions…" : "Select an athlete to see today’s training."}</p>}
+   </div>
+   <div className="card"><Field label="View date" name="today-date">
+    <input type="date" value={date} onChange={event=>{if(event.target.value)setDate(event.target.value)}}/>
+   </Field></div>
+  </section>
+  <div className="stack">{sessions.map(({plan,session,workout,adapted})=>{
+   const draft=plan.status==="draft";
+   const status=workout?.status;
+   const label=draft ? "Review draft plan" : status==="in_progress" ? "Resume workout"
+    : status && status!=="not_started" ? "View workout" : "Start workout";
+   const destination=draft ? `/plan?weekStart=${encodeURIComponent(plan.weekStart)}`
+    : `/workout?planId=${plan.id}&sessionKey=${encodeURIComponent(session.key)}`;
+   return <section className={draft?"card session":"card accent"} key={`${plan.id}:${session.key}`}>
+    <div className="row">
+     <span className="pill">{draft?"Draft plan":"Agreed plan"}</span>
+     {adapted && <span className="pill adapted">Plan adapted</span>}
+     {status && <span className="pill">{status.replaceAll("_"," ")}</span>}
+    </div>
+    <h2 style={{marginTop:12}}>{single ? `${session.durationMinutes} minutes · ${session.modality}` : session.title}</h2>
+    {!single && <p>{session.durationMinutes} minutes · {session.modality}</p>}
+    {!single && <p>{session.intendedStimulus}</p>}
+    {(session.coachCue||session.rationale) && <p className="muted">{session.coachCue??session.rationale}</p>}
+    <details><summary>Full prescription</summary><pre>{JSON.stringify(session.prescription,null,2)}</pre></details>
+    <button className="button secondary" style={{marginTop:16}} onClick={()=>router.push(destination)}>{label}</button>
+   </section>;
+  })}</div>
+ </>;
 }
 
 function WorkoutView({data,athleteId,busy,run,router}:{data:any;athleteId:string;busy:boolean;run:Run;router:ReturnType<typeof useRouter>}){
