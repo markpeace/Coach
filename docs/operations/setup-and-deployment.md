@@ -22,9 +22,9 @@ For an empty test environment, create a fresh Neon branch/database and run the m
 
 The owner-test environment is the dedicated Vercel project `coach` (`prj_upoz4N1DtIrWDydxPcgLBCx7Dn5C`) in the `mark-peaces-projects-a5248ac1` team, linked to `markpeace/Coach` through Git integration. CCH-26 owner testing uses the dedicated `preview/coach-mvp-owner` branch. Its stable branch alias and Action origin is `https://coach-git-preview-coach-mvp-owner-mark-peaces-projects-a5248ac1.vercel.app`.
 
-Pushes to `preview/coach-mvp-owner` create Preview deployments automatically. Preview is the only authorised target during MVP testing. Do not push `main`, create a duplicate manual deployment, or promote production as part of CCH-26.
+Pushes to `preview/coach-mvp-owner` create Preview deployments automatically. Routine owner testing uses this branch. Releasing through `main` requires explicit Production approval.
 
-Preview-only environment variables:
+Environment variables for Preview:
 
 - `DATABASE_URL`: pooled connection string for the dedicated `coach` database;
 - `HOUSEHOLD_PASSPHRASE`: private web access secret;
@@ -40,7 +40,7 @@ Use local lint, typecheck, unit/integration tests, GPT package verification and 
 
 ## Migration release rule
 
-Apply additive repository migrations to the target Preview database before or with a compatible application deployment. Verify `coach_migrations` and the expected table count. Production migrations and promotion require a separate explicit release decision.
+Apply additive repository migrations to the corresponding environment database before or with a compatible application deployment. Verify `coach_migrations` and the expected table count. Production migrations and promotion require a separate explicit release decision.
 
 ## Preview checks
 
@@ -55,7 +55,11 @@ After deployment:
 
 ## Production
 
-Production is intentionally unconfigured/unpromoted for this MVP handback. Owner validation and reconciliation in CCH-27/28 precede any production-release decision.
+Production uses `main` and the stable web origin `https://coach-mark-peaces-projects-a5248ac1.vercel.app`. The dedicated `coach-production` Neon project in London holds the Production ledger. Apply the checked-in migrations to that project before promoting a compatible build. Owner Preview continues to use the existing Preview ledger and its own endpoint.
+
+Set `COACH_RUNTIME_ENV=production` only in Vercel Production. Give Production its own database URL, session signing secret and service key. The Production MCP endpoint is `/mcp` on the stable production origin, with OAuth discovery on the same host. A ChatGPT connection to Coach Preview continues to use the Preview endpoint.
+
+Check Production health, login protection, the authenticated athlete read and MCP bootstrap on the assigned domain after release.
 
 
 ## Private ChatGPT MCP surface

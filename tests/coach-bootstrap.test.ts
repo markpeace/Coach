@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   COACH_BEHAVIOURAL_CONTRACT,
   COACH_BEHAVIOURAL_CONTRACT_REVISION,
@@ -43,6 +43,21 @@ describe("Coach MCP bootstrap contract", () => {
       "chain-of-thought",
     ]) {
       expect(json).toContain(phrase);
+    }
+  });
+
+  it("identifies the production runtime and keeps its environment explicit", async () => {
+    vi.stubEnv("COACH_RUNTIME_ENV", "production");
+    vi.resetModules();
+    try {
+      const runtime = await import("@/mcp/coach-context");
+      expect(runtime.COACH_MCP_SERVER_NAME).toBe("Coach");
+      expect(runtime.COACH_BEHAVIOURAL_CONTRACT.environment).toBe("production");
+      expect(runtime.COACH_SERVER_INSTRUCTIONS).toContain("Production environment");
+      expect(runtime.COACH_SERVER_INSTRUCTIONS).not.toContain("Coach Preview");
+    } finally {
+      vi.unstubAllEnvs();
+      vi.resetModules();
     }
   });
 

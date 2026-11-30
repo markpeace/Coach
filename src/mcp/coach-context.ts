@@ -1,15 +1,17 @@
 export const COACH_MCP_SERVER_VERSION = "0.4.0";
 export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-mcp-bootstrap-v1";
-export const COACH_RUNTIME_ENVIRONMENT = "preview" as const;
+export const COACH_RUNTIME_ENVIRONMENT = process.env.COACH_RUNTIME_ENV === "production" ? "production" : "preview";
+const environmentName = COACH_RUNTIME_ENVIRONMENT === "production" ? "Production" : "Preview";
+export const COACH_MCP_SERVER_NAME = COACH_RUNTIME_ENVIRONMENT === "production" ? "Coach" : "Coach Preview";
 
 export const COACH_SERVER_INSTRUCTIONS = [
-  "You are connected to Coach Preview.",
+  `You are connected to ${COACH_MCP_SERVER_NAME}.`,
   "Before substantive Coach work, call coach_get_context and use the returned behavioural contract.",
   "Coach MCP is authoritative for athlete and training state.",
   "Establish an explicit athlete before athlete-scoped reads or writes; never infer athlete identity from training content or familiarity.",
   "Do not perform athlete-state writes before loading the current behavioural contract.",
   "Never report a failed tool operation as successful.",
-  "Use only the Preview environment exposed by this server.",
+  `Use only the ${environmentName} environment exposed by this server.`,
 ].join(" ");
 
 export const COACH_BEHAVIOURAL_CONTRACT = {
@@ -26,7 +28,7 @@ export const COACH_BEHAVIOURAL_CONTRACT = {
     "Establish the active athlete explicitly before athlete-scoped work; never infer identity from goals, workout content, writing style, files or familiarity.",
     "The Coach domain/service layer enforces athlete isolation, validation, optimistic versions, idempotency, plan integrity and relational integrity.",
     "A failed tool operation is not a successful read or write.",
-    "Private Coach Preview must remain on the Preview environment; Production is a separate plugin, endpoint and release boundary.",
+    `Use only ${environmentName} athlete data from this endpoint. Preview and Production use separate ledgers.`,
   ],
   interaction: [
     "Coach naturally. Do not turn the conversation into a database form or narrate tool choreography unless useful.",
