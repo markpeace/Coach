@@ -62,7 +62,7 @@ Initialization instructions should remain short and cross-tool only. They tell t
 - establish an explicit athlete before athlete-scoped work;
 - load the current behavioural contract before writes;
 - never treat tool failure as success;
-- remain on the Preview environment.
+- stay in the environment identified by the current connection.
 
 They are not a full personality prompt.
 
@@ -72,9 +72,7 @@ They are not a full personality prompt.
 
 It does not select an athlete and does not return athlete data.
 
-The first revision is:
-
-`coach-mcp-bootstrap-v1`
+The current revision is `coach-everyday-v2` on MCP 0.5.0. If the host omits the context tool, the same contract is available in the top-level `coach` field of athlete list and athlete context responses. Keep that field separate from identity selection. The older tool menu may not expose new operations. Treat missing discovery separately from a failed write and never report an unverified save.
 
 ## Workflow/context tools
 
@@ -84,6 +82,7 @@ Coach already has useful deterministic context aggregation:
 - `coach_get_planning_context`;
 - `coach_get_plan`;
 - `coach_get_today`;
+- `coach_get_everyday` for goals, topic entries, versions, invitations and comparisons;
 - `coach_get_exercise_history`;
 - `coach_get_progress`.
 

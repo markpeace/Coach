@@ -32,7 +32,7 @@ MVP v1 established that a persistent AI trainer is useful enough in real use to 
 
 Linear team: **Coach**.
 
-Active project: **MVP v2: Observable, evidence-rich coaching**.
+The current expansion is [Everyday coaching that learns](https://linear.app/learnsomestuff/project/everyday-coaching-that-learns-9297bfae8189). [Scope and implementation](docs/product/everyday-coaching.md) and [verification and owner review](docs/operations/everyday-verification.md) cover CCH-41 to CCH-51. MVP v2 continues to supply real-use evidence.
 
 The original **First MVP: Persistent personal coach** project remains the live validation evidence stream through CCH-27/CCH-28. Linear is the delivery/roadmap cockpit. GitHub remains durable product/technical memory and implementation evidence.
 
@@ -81,7 +81,7 @@ The governing principle is **LLM-reasoned and code-grounded**. ChatGPT supplies 
 
 The legacy `gpt/` package remains migration/history material; OpenAPI Actions are not the supported conversational surface.
 
-During MVP validation the user-facing integration is **Coach Preview**, connected to the Preview MCP endpoint. Private runtime behaviour is bootstrapped through MCP initialization plus `coach_get_context`. The repository Skill is retained only as a distribution/reference form. **Coach** and **Coach MCP** remain reserved for the later production release.
+During MVP validation the user-facing integration is **Coach Preview**, connected to the Preview MCP endpoint. Private runtime behaviour is bootstrapped through MCP initialization plus `coach_get_context`. The repository Skill is retained only as a distribution/reference form. The athlete list and profile also carry the current versioned guidance. Production has its own origin, OAuth identity and database. Releasing the same code leaves the Preview connection and athlete history in place.
 
 ## Live-data safety
 

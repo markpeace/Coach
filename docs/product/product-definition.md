@@ -258,7 +258,7 @@ Workout evidence may eventually arrive through direct app entry, athlete convers
 
 Coach is a personal-training product rather than an everything-health platform.
 
-Nutrition/food logging, social fitness, generic wellness scoring and broad medical functionality are outside the core product unless later evidence establishes a specific training need.
+Optional [everyday coaching](everyday-coaching.md) covers drinks, nutrition, other habits and support without tracking. Social fitness, generic wellness scoring and broad medical functionality remain outside the core product.
 
 Temporary injury/limitation/readiness information may influence training context, but Coach should not become a diagnostic or medical-management system.
 

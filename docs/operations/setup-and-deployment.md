@@ -46,12 +46,12 @@ Apply additive repository migrations to the corresponding environment database b
 
 After deployment:
 
-1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.1.0`.
+1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.5.0`, the correct environment, `coaching: coach-everyday-v2` and `everyday: true` after migration `0004_everyday.sql`. See [release checks](everyday-verification.md).
 2. `/today` redirects to `/login` without a household session.
 3. Valid household login sets an httpOnly cookie and reaches the app.
 4. Invalid bearer authentication returns 401 from `/api/v1/action`.
 5. Valid web and Action calls reach the dedicated Neon database.
-6. The Playwright MVP loop passes at mobile and desktop widths.
+6. The Playwright MVP loop passes at mobile and desktop widths on a disposable local database. Never point fixture tests at an owner environment.
 
 ## Production
 

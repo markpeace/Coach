@@ -1,2 +1,24 @@
 import { apiSuccess } from "@/lib/api";
-export async function GET() { return apiSuccess({ service: "coach", status: "ok", version: "0.1.0" }); }
+import {
+  COACH_RUNTIME_ENVIRONMENT,
+  COACH_BEHAVIOURAL_CONTRACT_REVISION,
+  COACH_MCP_SERVER_VERSION,
+} from "@/mcp/coach-context";
+import { db } from "@/db/client";
+import { sql } from "drizzle-orm";
+export async function GET() {
+  try {
+    await db().execute(sql`select athlete_id,item_key,version,on_date,payload from everyday_records limit 0`);
+    return apiSuccess({
+      service: "coach",
+      status: "ok",
+      version: "0.5.0",
+      environment: COACH_RUNTIME_ENVIRONMENT,
+      coaching: COACH_BEHAVIOURAL_CONTRACT_REVISION,
+      mcp: COACH_MCP_SERVER_VERSION,
+      everyday: true,
+    });
+  } catch {
+    return Response.json({ ok: false, status: "unavailable" }, { status: 503 });
+  }
+}

@@ -1,4 +1,7 @@
 import "server-only";
+import {brief,everyday,writeEveryday} from "./everyday-service";
+import { isDeepStrictEqual } from "node:util";
+import { offset } from "./everyday";
 import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gte, inArray, lte, or, sql } from "drizzle-orm";
 import { db } from "@/db/client";
@@ -74,6 +77,8 @@ function sessionFrom(payload: unknown, key: string) {
 export async function executeOperation(input: unknown): Promise<Result> {
   const op = operationSchema.parse(input);
   switch (op.operation) {
+    case "getEveryday": return everyday(op.athleteId,op.date);
+    case "saveEveryday": return writeEveryday(op);
     case "listAthletes": return db().select().from(athletes).where(eq(athletes.active, true)).orderBy(asc(athletes.displayName));
     case "createAthlete": return idempotent(op, async () => {
       const [created] = await db().insert(athletes).values({ name: op.name, displayName: op.displayName, timezone: op.timezone }).returning();
@@ -84,7 +89,10 @@ export async function executeOperation(input: unknown): Promise<Result> {
       const [updated] = await db().update(athletes).set({ displayName: op.displayName, timezone: op.timezone, active: op.active, updatedAt: new Date() }).where(eq(athletes.id, op.athleteId)).returning();
       return updated;
     });
-    case "getAthleteContext": return contextFor(op.athleteId);
+    case "getAthleteContext": {
+      const foundation=await contextFor(op.athleteId);
+      return {...foundation,everyday:brief(await everyday(op.athleteId,undefined,foundation.athlete.timezone))};
+    }
     case "upsertPersona": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
       return db().transaction(async tx => {
@@ -130,10 +138,14 @@ export async function executeOperation(input: unknown): Promise<Result> {
         db().select().from(weeklyContext).where(and(eq(weeklyContext.athleteId, op.athleteId), eq(weeklyContext.weekStart, op.weekStart), eq(weeklyContext.active, true))).orderBy(asc(weeklyContext.effectiveFrom)),
         db().select().from(workouts).where(eq(workouts.athleteId, op.athleteId)).orderBy(desc(workouts.updatedAt)).limit(12),
         db().select().from(metricReadings).where(eq(metricReadings.athleteId, op.athleteId)).orderBy(desc(metricReadings.measuredAt)).limit(20),
-        db().select().from(reviews).where(eq(reviews.athleteId, op.athleteId)).orderBy(desc(reviews.periodEnd)).limit(1),
+        db().select().from(reviews).where(and(eq(reviews.athleteId, op.athleteId),lte(reviews.periodEnd,offset(op.weekStart,-1)))).orderBy(desc(reviews.periodEnd),desc(reviews.createdAt)).limit(1),
         db().select().from(observations).where(and(eq(observations.athleteId, op.athleteId), eq(observations.active, true))).orderBy(desc(observations.updatedAt)).limit(10),
       ]);
-      return { schemaVersion: "1.0", athleteId: op.athleteId, weekStart: op.weekStart, foundation, weeklyContext: week, recentActuals: recentWorkouts.map(w => ({ id: w.id, modality: w.modality, status: w.status, actual: w.actual, feedback: w.feedback, completedAt: w.completedAt })), recentMetrics, previousReview: latestReview[0] ?? null, activeObservations, missing: { review: !latestReview[0], actuals: recentWorkouts.length === 0, metrics: recentMetrics.length === 0 } };
+      const period=await everyday(op.athleteId,op.weekStart,foundation.athlete.timezone);
+      const ids=recentWorkouts.filter(w=>w.status==="completed"&&w.modality==="strength").map(w=>w.id);
+      const sets=ids.length?await db().select().from(setActuals).where(and(eq(setActuals.athleteId,op.athleteId),inArray(setActuals.workoutId,ids))):[];
+      const strength=buildStrengthAnchors(recentWorkouts,sets).map(({exerciseName,latestSets,latestCompletedAt})=>({exerciseName,latestSets,latestCompletedAt}));
+      return { schemaVersion: "1.1", everyday:brief(period),strength, athleteId: op.athleteId, weekStart: op.weekStart, foundation, weeklyContext: week, recentActuals: recentWorkouts.map(w => ({ id: w.id, modality: w.modality, status: w.status, actual: w.actual, feedback: w.feedback, completedAt: w.completedAt })), recentMetrics, previousReview: latestReview[0] ?? null, activeObservations, missing: { review: !latestReview[0], actuals: recentWorkouts.length === 0, metrics: recentMetrics.length === 0 } };
     }
     case "createDraftPlan": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
@@ -170,6 +182,10 @@ export async function executeOperation(input: unknown): Promise<Result> {
       return db().transaction(async tx => {
         const [updated] = await tx.update(plans).set({ version: next, rationale: op.plan.rationale, updatedAt: new Date() }).where(and(eq(plans.id, op.planId), eq(plans.athleteId, op.athleteId), eq(plans.status, "locked"), eq(plans.version, op.expectedVersion))).returning();
         if (!updated) throw new DomainError("CONFLICT", "Plan changed while adapting");
+        const begun=await tx.select({key:workouts.sessionKey}).from(workouts).where(and(eq(workouts.athleteId,op.athleteId),eq(workouts.planId,op.planId)));
+        for(const {key} of begun){
+          if(!isDeepStrictEqual(sessionFrom(state.current.payload,key),op.plan.sessions.find(s=>s.key===key)))throw new DomainError("CONFLICT","This session already started. Adapt only the remaining sessions.");
+        }
         await tx.insert(planVersions).values({ planId: op.planId, athleteId: op.athleteId, version: next, reason: `accepted_adaptation:${op.reason}`, payload: op.plan });
         return { ...updated, baseline: state.baseline?.payload, current: op.plan };
       });
@@ -180,7 +196,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
       return { ...state, workouts: workoutRows };
     }
     case "getToday": {
-      await ensureAthlete(op.athleteId);
+      const dayInfo=await everyday(op.athleteId,op.date);
       const matchingPlans = await db().select({ plan: plans, payload: planVersions.payload })
         .from(plans)
         .innerJoin(planVersions, and(
@@ -195,7 +211,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
         ))
         .orderBy(desc(sql`${plans.status} = 'locked'`), desc(plans.weekStart));
       if (!matchingPlans.length) {
-        return { athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
+        return { everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
       }
 
       const dayWorkouts = await db().select().from(workouts).where(and(
@@ -211,7 +227,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
           adapted: plan.baselineVersion !== null && plan.version !== plan.baselineVersion,
         })));
       // Keep the single-session fields for existing web and conversational clients.
-      return { athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
+      return { everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
     }
     case "createExercise": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
@@ -234,10 +250,14 @@ export async function executeOperation(input: unknown): Promise<Result> {
       if (state.plan.version !== op.expectedPlanVersion || state.plan.status !== "locked") throw new DomainError("CONFLICT", "Workout must start from the current locked plan");
       const effective = sessionFrom(state.current.payload, op.sessionKey);
       const original = sessionFrom(state.baseline?.payload ?? state.current.payload, op.sessionKey);
-      const [existing] = await db().select().from(workouts).where(and(eq(workouts.athleteId, op.athleteId), eq(workouts.planId, op.planId), eq(workouts.sessionKey, op.sessionKey))).limit(1);
+      return db().transaction(async tx=>{
+      const [current]=await tx.select().from(plans).where(and(eq(plans.id,op.planId),eq(plans.athleteId,op.athleteId))).for("update");
+      if(current?.version!==op.expectedPlanVersion)throw new DomainError("CONFLICT","Refresh the changed plan before starting");
+      const [existing] = await tx.select().from(workouts).where(and(eq(workouts.athleteId, op.athleteId), eq(workouts.planId, op.planId), eq(workouts.sessionKey, op.sessionKey))).limit(1);
       if (existing) return existing;
-      const [created] = await db().insert(workouts).values({ athleteId: op.athleteId, planId: op.planId, sessionKey: op.sessionKey, modality: effective.modality, status: "in_progress", originalPrescription: original, effectivePrescription: effective, startedAt: new Date() }).returning();
+      const [created] = await tx.insert(workouts).values({ athleteId: op.athleteId, planId: op.planId, sessionKey: op.sessionKey, modality: effective.modality, status: "in_progress", originalPrescription: original, effectivePrescription: effective, startedAt: new Date() }).returning();
       return created;
+      });
     });
     case "adaptWorkout": return idempotent(op, async () => {
       const [workout] = await db().select().from(workouts).where(and(eq(workouts.id, op.workoutId), eq(workouts.athleteId, op.athleteId))).limit(1);
@@ -282,7 +302,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
         db().select().from(metricDefinitions).where(and(eq(metricDefinitions.athleteId, op.athleteId), eq(metricDefinitions.active, true))).orderBy(asc(metricDefinitions.displayName)),
         db().select().from(metricReadings).where(and(eq(metricReadings.athleteId, op.athleteId), gte(metricReadings.measuredAt, new Date(`${historyStart}T00:00:00Z`)), lte(metricReadings.measuredAt, new Date(`${op.periodEnd}T23:59:59Z`)))).orderBy(asc(metricReadings.measuredAt)),
         db().select().from(athleteContext).where(and(eq(athleteContext.athleteId, op.athleteId), eq(athleteContext.active, true), inArray(athleteContext.kind, ["goal", "event"]))),
-        db().select().from(reviews).where(and(eq(reviews.athleteId, op.athleteId), lte(reviews.periodStart, op.periodEnd), gte(reviews.periodEnd, op.periodStart))).orderBy(desc(reviews.periodEnd)),
+        db().select().from(reviews).where(and(eq(reviews.athleteId, op.athleteId), lte(reviews.periodStart, op.periodEnd), gte(reviews.periodEnd, op.periodStart))).orderBy(desc(reviews.periodEnd),desc(reviews.createdAt)),
         db().select().from(observations).where(and(eq(observations.athleteId, op.athleteId), eq(observations.active, true))).orderBy(desc(observations.updatedAt)),
         db().select().from(setActuals).where(eq(setActuals.athleteId, op.athleteId)).orderBy(asc(setActuals.updatedAt)),
       ]);
@@ -313,6 +333,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
         })),
       }));
       return {
+        everyday:brief(await everyday(op.athleteId,op.periodStart)),
         schemaVersion: "1.1",
         athleteId: op.athleteId,
         period: { start: op.periodStart, end: op.periodEnd },
@@ -331,6 +352,16 @@ export async function executeOperation(input: unknown): Promise<Result> {
     }
     case "createReview": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
+      const goalIds=op.goalAssessments.map(a=>a.goalId);
+      if(goalIds.length){
+        const owned=await db().select({id:athleteContext.id}).from(athleteContext).where(and(eq(athleteContext.athleteId,op.athleteId),eq(athleteContext.kind,"goal"),eq(athleteContext.active,true),inArray(athleteContext.id,goalIds)));
+        const everydayIds=goalIds.filter(id=>!owned.some(g=>g.id===id));
+        if(everydayIds.length){
+          const ctx=await everyday(op.athleteId,op.periodStart);
+          if(everydayIds.some(id=>!ctx.rows.some(r=>r.payload.kind==="goal"&&r.payload.id===id&&!r.payload.paused&&r.payload.mode!=="log")))throw new DomainError("VALIDATION","Review active goals for this athlete");
+        }
+        if(new Set(goalIds).size!==goalIds.length)throw new DomainError("VALIDATION","Review each goal once");
+      }
       const [created] = await db().insert(reviews).values({ athleteId: op.athleteId, periodStart: op.periodStart, periodEnd: op.periodEnd, summary: op.summary, goalAssessments: op.goalAssessments, recommendedDirection: op.recommendedDirection, evidenceRefs: op.evidenceRefs }).returning();
       return created;
     });

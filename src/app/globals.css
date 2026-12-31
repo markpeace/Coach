@@ -86,3 +86,40 @@ pre { white-space: pre-wrap; word-break: break-word; font-size: .75rem; }
 .sparkline polyline { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .more-metrics { margin-top: 12px; }
 .metric-cards.nested { margin-top: 14px; }
+
+.ed-wrap{min-width:0;overflow-wrap:anywhere}
+.ed-content,.ed-days{padding:0;border:0;min-width:0;margin:0}
+.ed-block,.ed-diary,.ed-coach,.ed-facts{display:grid;gap:14px;min-width:0}
+.ed-block{margin:18px 0 26px}
+.ed-block p{margin:6px 0 12px}
+.ed-block h2{margin:0}
+.ed-block .grid{align-items:start}
+.ed-block .muted,.ed-block small,.ed-block .field,.ed-block legend{font-size:.86rem;line-height:1.5;color:#465e52}
+.ed-block .field{font-weight:600}
+.ed-block input,.ed-block select,.ed-block textarea{font-weight:400;font-size:1rem}
+.ed-block .ed-check,.ed-days{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ed-days label{display:grid;gap:6px;justify-items:center;padding:5px;font-size:.85rem}
+.ed-block input[type=checkbox]{width:20px;height:20px;accent-color:var(--green);margin:0}
+.ed-wrap details,.ed-trial{border-top:1px solid var(--line);padding-top:13px;margin-top:14px}
+.ed-wrap details.card{margin:0;padding:18px}
+.ed-wrap summary,.ed-link{color:var(--green);text-decoration:underline;text-underline-offset:3px}
+.ed-wrap summary{list-style:revert;text-decoration:none;padding:4px 0}
+.ed-form{max-width:660px}
+.ed-form>button,.ed-form>.row,.ed-block .row{margin-top:10px}
+.ed-pair,.ed-part{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.ed-part,.ed-invite{padding:14px;background:#eff2e8;border-radius:16px}
+.ed-invite,.ed-facts{margin-top:14px}
+.ed-full{grid-column:1/-1}
+.ed-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(41px,1fr));gap:4px}
+.ed-strip div{border-radius:10px;text-align:center;background:#eef2e9;padding:6px 0}
+.ed-strip b,.ed-facts small{display:block;font-size:.78rem;font-variant-numeric:tabular-nums}
+.ed-facts{gap:7px}
+.ed-block button{min-height:42px;font-size:.88rem}
+.ed-saved{color:var(--green);font-weight:750}
+.ed-block output{display:block;margin:10px 0;font-weight:700}
+.ed-diary h3,.ed-block h3{margin:0 0 4px}
+.ed-trial .eyebrow{display:block;margin-bottom:6px}
+.ed-block .card{min-width:0}
+@media(max-width:800px){.ed-block .grid{grid-template-columns:minmax(0,1fr)}.ed-block .ed-part .field{margin:0}}
+
+.ed-workout{font:inherit;line-height:1.6;overflow-wrap:anywhere}

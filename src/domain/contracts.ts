@@ -1,7 +1,8 @@
+import {entrySchema} from "./everyday";
 import { z } from "zod";
 
 export const uuid = z.string().uuid();
-export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+export const isoDate = z.iso.date();
 export const sourceSchema = z.object({
   kind: z.enum(["manual", "conversation", "athlete_evidence", "system"]),
   label: z.string().min(1).max(120),
@@ -74,7 +75,7 @@ export const planSessionSchema = z.discriminatedUnion("modality", [
   commonSession.extend({ modality: z.literal("run"), prescription: z.object({ durationMinutes: z.number().positive().optional(), distanceKm: z.number().positive().optional(), intensity: z.string().min(1).max(120), paceOrZone: z.string().max(80).optional(), intervals: z.array(z.string().max(120)).max(30).optional(), strides: z.string().max(120).optional() }) }),
   commonSession.extend({ modality: z.literal("cycle"), prescription: z.object({ durationMinutes: z.number().positive(), intensity: z.string().min(1).max(120), powerGuidance: z.string().max(120).optional(), zwiftWorkout: z.string().max(160).optional() }) }),
 ]);
-export const planPayloadSchema = z.object({ rationale: z.string().min(1).max(1200), sessions: z.array(planSessionSchema).max(14) });
+export const planPayloadSchema = z.object({ rationale: z.string().min(1).max(1200), sessions: z.array(planSessionSchema).max(14).refine(list=>new Set(list.map(v=>v.key)).size===list.length,"Session keys must be unique") });
 
 export const workoutActualSchema = z.object({
   durationMinutes: z.number().nonnegative().optional(), distanceKm: z.number().nonnegative().optional(), pace: z.string().max(40).optional(),
@@ -85,7 +86,7 @@ export const feedbackSchema = z.object({ difficulty: z.enum(["easy", "about_righ
 export const evidenceSchema = z.object({ source: sourceSchema, description: z.string().min(1).max(300), fields: z.array(z.string()).max(40), retainedRaw: z.literal(false).default(false) });
 
 export const decisionTraceReferenceSchema = z.object({
-  type: z.enum(["athlete_context", "weekly_context", "metric_reading", "plan", "plan_version", "workout", "set_actual", "review", "observation", "external_evidence"]),
+  type: z.enum(["athlete_context", "weekly_context", "metric_reading", "plan", "plan_version", "workout", "set_actual", "review", "observation", "external_evidence","everyday"]),
   id: z.string().min(1).max(200),
   version: z.number().int().positive().optional(),
   role: z.string().max(300).optional(),
@@ -101,7 +102,7 @@ export const decisionTraceRuntimeMetadataSchema = z.object({
 });
 
 export const decisionTraceSchema = z.object({
-  decisionType: z.enum(["onboarding_sufficient", "plan_created", "plan_revised", "plan_locked", "plan_adapted", "workout_adapted", "progression", "review", "observation", "evidence_reconciliation"]),
+  decisionType: z.enum(["onboarding_sufficient", "plan_created", "plan_revised", "plan_locked", "plan_adapted", "workout_adapted", "progression", "review", "observation", "evidence_reconciliation","strategy","goal_change"]),
   occurredAt: z.string().datetime().optional(),
   userIntentSummary: z.string().max(500).optional(),
   decisionSummary: z.string().min(1).max(800),
@@ -116,6 +117,8 @@ export const decisionTraceSchema = z.object({
 const withAthlete = z.object({ athleteId: uuid });
 const withIdempotency = z.object({ idempotencyKey: z.string().min(8).max(200) });
 export const operationSchema = z.discriminatedUnion("operation", [
+  z.object({operation:z.literal("getEveryday"),date:z.iso.date().optional()}).merge(withAthlete),
+  z.object({operation:z.literal("saveEveryday"),entry:entrySchema,expectedVersion:z.int().nonnegative(),accepted:z.literal(true)}).merge(withAthlete).merge(withIdempotency),
   z.object({ operation: z.literal("listAthletes") }),
   z.object({ operation: z.literal("createAthlete"), name: z.string().min(1).max(80), displayName: z.string().min(1).max(80), timezone: z.string().min(1).max(80) }).merge(withIdempotency),
   z.object({ operation: z.literal("updateAthlete"), displayName: z.string().min(1).max(80).optional(), timezone: z.string().min(1).max(80).optional(), active: z.boolean().optional() }).merge(withAthlete).merge(withIdempotency),

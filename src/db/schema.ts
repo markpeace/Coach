@@ -1,4 +1,4 @@
-import { boolean, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { primaryKey, boolean, date, index, integer, jsonb, numeric, pgEnum, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 export const planStatus = pgEnum("plan_status", ["draft", "locked", "completed", "superseded"]);
 export const workoutStatus = pgEnum("workout_status", ["not_started", "in_progress", "completed", "partial", "skipped", "missed"]);
@@ -177,3 +177,12 @@ export const idempotency = pgTable("idempotency", {
   response: jsonb("response").$type<Record<string, unknown> | Record<string, unknown>[] | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const everydayRecords = pgTable("everyday_records", {
+  athleteId:uuid("athlete_id").notNull().references(()=>athletes.id,{onDelete:"cascade"}),
+  itemKey:text("item_key").notNull(),
+  version:integer("version").notNull(),
+  onDate:date("on_date"),
+  payload:jsonb("payload").$type<import("@/domain/everyday").Entry>().notNull(),
+  createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
+},t=>[primaryKey({columns:[t.athleteId,t.itemKey,t.version]}),index("everyday_period").on(t.athleteId,t.onDate)]);

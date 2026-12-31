@@ -12,7 +12,8 @@ try {
     SELECT count(*)::int AS trace_count FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'decision_traces'
   `;
   if (!trace || trace.trace_count !== 1) throw new Error("Expected decision_traces table");
-  console.log(`Database schema verified (${row.table_count} tables, decision traces available)`);
+  await sql`SELECT athlete_id, item_key, version, on_date, payload, created_at FROM everyday_records LIMIT 0`;
+  console.log(`Database schema verified (${row.table_count} tables, decision traces and everyday records available)`);
 } finally {
   await sql.end();
 }

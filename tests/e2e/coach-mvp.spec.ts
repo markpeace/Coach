@@ -45,7 +45,7 @@ test("complete persistent coaching loop with explicit athlete isolation",async({
  const wrong=await page.request.post("/api/v1/action",{data:{operation:"getPlan",athleteId:blair.id,planId:draft.id}});expect(wrong.status()).toBe(404);
  await page.goto("/athlete");await page.getByLabel("Active athlete").selectOption(alex.id);await expect(page.getByRole("heading",{name:`Alex ${suffix}`})).toBeVisible();await expect(page.getByText("Coach Rowan")).toBeVisible();
  await page.goto("/plan");await page.getByLabel("Week starting").fill(week);await expect(page.getByText("accepted baseline v2")).toBeVisible();await expect(page.getByText("adapted",{exact:true})).toBeVisible();
- await page.goto("/today");await page.getByLabel("View date").fill("2026-09-14");await expect(page.getByText("Upper strength")).toBeVisible();
+ await page.goto("/today");await page.getByLabel("View date").fill("2026-09-14");await expect(page.getByRole("heading",{name:"Upper strength",exact:true})).toBeVisible();
  await expect(page.getByRole("button",{name:"View workout"})).toBeVisible();
  await page.goto("/progress");await page.getByLabel("Week starting").fill("2026-09-14");
  await expect(page.getByText("3 / 3",{exact:true})).toBeVisible();

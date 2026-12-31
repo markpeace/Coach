@@ -35,7 +35,6 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 - `docs/architecture/system-architecture.md`: high-level system shape and model/code responsibility boundary.
 - `docs/architecture/mvp-technical-contract.md`: MVP v1 implementation/access/API contract; retain for compatibility/history where not superseded.
 - `docs/architecture/implemented-mvp.md`: delivered MVP v1 technical shape.
-- `docs/architecture/private-mcp-plugin.md`: private OAuth-protected ChatGPT MCP integration.
 - `docs/architecture/private-mcp-plugin.md`: current private web Plugin → MCP bootstrap architecture and environment strategy.
 - `src/mcp/coach-context.ts`: current private runtime behavioural contract and revision.
 - `docs/architecture/coach-skill.md`: relationship between MCP runtime behaviour and the optional distribution/reference Skill.
@@ -46,11 +45,11 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 
 ## Delivery state
 
-Coach has moved from MVP v1 implementation and owner validation into an active MVP v2 increment while real-athlete validation continues in parallel.
+Training is available in Preview and Production. Everyday coaching extends the same athlete context, plan and review. Existing training-only use remains supported.
 
 Linear team: **Coach**.
 
-Active project: **MVP v2: Observable, evidence-rich coaching**.
+The current expansion is [Everyday coaching that learns](https://linear.app/learnsomestuff/project/everyday-coaching-that-learns-9297bfae8189). [Scope and implementation](product/everyday-coaching.md) and [verification and owner review](operations/everyday-verification.md) cover CCH-41 to CCH-51. MVP v2 continues to supply real-use evidence.
 
 The original project **First MVP: Persistent personal coach** remains relevant for CCH-27 real-athlete evidence and CCH-28 reconciliation. Real-use evidence can still reorder, narrow or stop v2 work.
 
@@ -68,7 +67,7 @@ Linear is the delivery cockpit. Do not create a second backlog in GitHub.
 
 ## Live-data preservation
 
-Coach now contains real athlete history in the dedicated Neon ledger. Treat it as production-like state even though the application remains Preview-only.
+Preview contains real training history. Preserve both environments independently. Never promote records between the two databases as part of a code release.
 
 The CCH-31 preservation contract governs any durable-state-changing v2 work:
 

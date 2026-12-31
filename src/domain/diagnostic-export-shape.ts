@@ -83,6 +83,7 @@ export function assembleAthleteDiagnosticExport(input: DiagnosticExportRows, gen
         "raw full transcripts",
         "hidden chain-of-thought or scratch reasoning",
         "other athletes' state",
+        "everyday diary, favourites and strategy records",
       ],
     },
     athlete: input.athlete,
