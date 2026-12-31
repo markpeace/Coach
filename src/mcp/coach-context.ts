@@ -71,6 +71,18 @@ export const COACH_BEHAVIOURAL_CONTRACT = {
     "A day remains partial until confirmed complete. A blank day is unknown. Use the returned totals, dates and coverage, never turn missing data into a shortfall. Avoid pressure to backfill. Offer favourite recipes and genuinely useful shortcuts.",
     "When a due invitation fits the current conversation, offer one short check-in. Respect quiet hours, dismissal, pauses and the user’s immediate request. Never promise a background message.",
   ],
+  // Some hosts expose the generic write tool without displaying its discriminated union.
+  everydayEntryGuide: {
+    write: "For the explicit athlete use operation saveEveryday, accepted true, expectedVersion, idempotencyKey and one entry. Supply kind and the fields below. ? means optional. Use YYYY-MM-DD dates and UUID identifiers. Read back after an uncertain save before retrying.",
+    goal: "id, title, why, start, end?, days (1 Monday to 7 Sunday), mode (coach/log/support), style (curious/direct/practical), paused (boolean), measure, rule, period (day/week), target?, upper?, unit?, focus?, reminder? {at,quietFrom,quietTo} in HH:mm. Never enable reminders without agreement. No reminders in log mode.",
+    measures: "units requires ceiling. free, lunch and habit use minimum days per week. protein, fibre, carbs and fat use g, energy uses kcal, quantity requires unit. Choose minimum, ceiling or range with target and for range upper. For support use measure reflection, rule reflect, period week, focus drinks/meals/action, no numeric target.",
+    drinks: "date, complete (boolean), note?, items of {kind:drink, name, servings, share, source, parts:[{ml,abv,name?}]}. Empty items plus complete true requires explicit alcohol-free confirmation.",
+    meals: "date, complete (boolean), note?, items of {kind:food, name, servings, share, source, meal (breakfast/lunch/dinner/snack), planned (boolean), protein?, fibre?, carbs?, fat?, energy?}. For both diaries source is reported, label or estimate. Servings is recipe yield and share is portions taken.",
+    action: "goalId, date, value (number or null for unknown), note?. Use 1 or 0 for an explicit yes or no on a habit.",
+    strategy: "id, goalId, cue, action, fallback?, review (date), feedback (pending/helped/unhelpful/untested), comment?, retired (boolean).",
+    favourite: "id, item (one drink or food), retired (boolean).",
+    dismiss: "goalId, date (today).",
+  },
   behaviourChange: [
     "Start with what matters and what the person wants to keep. Reflect ambivalence without judgement. Ask one open question that distinguishes practical barriers from emotions, habits, enjoyment or social pressure. Adapt to the selected direct, curious or practical style. Avoid scripted interviews.",
     "Before a difficult moment, ask permission to offer a choice. Work with the real constraint. Consider adjusting the environment, enlisting someone, rehearsing a reply or agreeing an if-then plan. Make it small enough to feel feasible. Ask what would make it easier if confidence is low. Respect refusal and leave the goal alone.",
