@@ -6,6 +6,7 @@ import {
   exchange,
   nonce,
   origin,
+  production,
   showTicket,
 } from "@/integrations/trainerday-oauth";
 import { DomainError } from "@/domain/invariants";
@@ -34,7 +35,7 @@ function page(
     ? `<form method="post" action="/api/trainerday/${form.step}"><input type="hidden" name="challenge" value="${escape(form.value)}"><button>${form.label}</button></form>`
     : "";
   return new NextResponse(
-    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coach | TrainerDay</title><style>body{background:#f8f4ec;color:#193d37;font:1.1rem/1.55 system-ui;margin:0;padding:8vw 5vw}main{margin:auto;max-width:28rem;border-radius:24px;background:white;padding:clamp(20px,5vw,48px);overflow-wrap:anywhere}b{color:#a64221}h1{font:2.25rem/1.1 Georgia}button{font:inherit;font-weight:bold;color:white;background:#145447;border:0;padding:14px 22px;border-radius:30px;margin:14px 0;cursor:pointer}a{color:#145447;font-size:.96rem}</style><main><b>Coach Preview · TrainerDay</b><h1>${escape(title)}</h1><p>${escape(body)}</p>${action}<a href="/">Back to Coach</a></main></html>`,
+    `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Coach | TrainerDay</title><style>body{background:#f8f4ec;color:#193d37;font:1.1rem/1.55 system-ui;margin:0;padding:8vw 5vw}main{margin:auto;max-width:28rem;border-radius:24px;background:white;padding:clamp(20px,5vw,48px);overflow-wrap:anywhere}b{color:#a64221}h1{font:2.25rem/1.1 Georgia}button{font:inherit;font-weight:bold;color:white;background:#145447;border:0;padding:14px 22px;border-radius:30px;margin:14px 0;cursor:pointer}a{color:#145447;font-size:.96rem}</style><main><b>${production() ? "Coach" : "Coach Preview"} · TrainerDay</b><h1>${escape(title)}</h1><p>${escape(body)}</p>${action}<a href="/athlete">Back to Coach</a></main></html>`,
     { status, headers },
   );
 }
@@ -50,7 +51,7 @@ function problem(e: unknown) {
 }
 type Context = { params: Promise<{ step: string }> };
 function ready(r: NextRequest) {
-  return enabled() && r.nextUrl.origin === origin;
+  return enabled() && r.nextUrl.origin === origin();
 }
 export async function GET(r: NextRequest, ctx: Context) {
   if (!ready(r)) return new Response(null, { status: 404 });
@@ -71,7 +72,7 @@ export async function GET(r: NextRequest, ctx: Context) {
       return page(
         "Pair these profiles?",
         p.name +
-          " in Coach Preview with " +
+          (production() ? " in Coach with " : " in Coach Preview with ") +
           p.username +
           " in TrainerDay. " +
           (p.ftp ? "TrainerDay FTP is " + p.ftp + " W." : "No FTP was returned.") +
@@ -85,7 +86,7 @@ export async function GET(r: NextRequest, ctx: Context) {
   }
 }
 export async function POST(r: NextRequest, ctx: Context) {
-  if (!ready(r) || r.headers.get("origin") !== origin) return new Response(null, { status: 403 });
+  if (!ready(r) || r.headers.get("origin") !== origin()) return new Response(null, { status: 403 });
   const { step } = await ctx.params;
   try {
     const value = String((await r.formData()).get("challenge") ?? "");

@@ -46,14 +46,14 @@ Apply additive repository migrations to the corresponding environment database b
 
 After deployment:
 
-1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.7.0`, the correct environment, `coaching: coach-trails-v1`, `everyday: true`, `journal: true` and `trails: true` after migration `0004_everyday.sql`. See [release checks](everyday-verification.md).
+1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.8.0`, the correct environment, `coaching: coach-connected-v1`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0005_trainerday.sql`. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
 2. `/today` redirects to `/login` without a household session.
 3. Valid household login sets an httpOnly cookie and reaches the app.
 4. Invalid bearer authentication returns 401 from `/api/v1/action`.
 5. Valid web and Action calls reach the dedicated Neon database.
 6. The Playwright MVP loop passes at mobile and desktop widths on a disposable local database. Never point fixture tests at an owner environment.
 
-Check [personal trails](../product/personal-trails.md) through the authenticated plugin as well as the web boundary. The 0.7.0 change uses the existing ledger. No stamp data migration is needed.
+Check [personal trails](../product/personal-trails.md) through the authenticated plugin as well as the web boundary. Calendar delivery never creates a stamp or completed workout.
 
 ## Production
 
@@ -61,7 +61,7 @@ Production uses `main` and the stable web origin `https://coach-mark-peaces-proj
 
 Set `COACH_RUNTIME_ENV=production` only in Vercel Production. Give Production its own database URL, session signing secret and service key. The Production MCP endpoint is `/mcp` on the stable production origin, with OAuth discovery on the same host. A ChatGPT connection to Coach Preview continues to use the Preview endpoint.
 
-Check Production health, login protection, the authenticated athlete read and MCP bootstrap on the assigned domain after release.
+Check Production health, login protection, the authenticated athlete read and MCP bootstrap on the assigned domain after release. Pair through the Production client. Request a one-day event count through status to verify calendar access. Do not place a synthetic ride on the owner calendar.
 
 
 ## Private ChatGPT MCP surface

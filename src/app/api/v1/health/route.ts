@@ -10,6 +10,9 @@ import { sql } from "drizzle-orm";
 export async function GET() {
   try {
     await db().execute(sql`select athlete_id,item_key,version,on_date,payload from everyday_records limit 0`);
+    if (enabled()) {
+      await db().execute(sql`select l.athlete_id, a.phase, d.status from trainerday_links l left join trainerday_auth a using(athlete_id) left join trainerday_deliveries d on l.athlete_id=d.athlete_id limit 0`);
+    }
     return apiSuccess({
       service: "coach",
       status: "ok",

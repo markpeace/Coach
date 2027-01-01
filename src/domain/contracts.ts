@@ -121,7 +121,15 @@ export const decisionTraceSchema = z.object({
 const withAthlete = z.object({ athleteId: uuid });
 const withIdempotency = z.object({ idempotencyKey: z.string().min(8).max(200) });
 export const operationSchema = z.discriminatedUnion("operation", [
-  z.object({operation:z.literal("trainerDay"), action:z.enum(["status","connect","disconnect","preview","send","check"]), confirm:z.string().max(128).optional(), target:z.discriminatedUnion("type",[z.object({type:z.literal("test"),date:isoDate}),z.object({type:z.literal("plan"),planId:uuid,sessionKey:z.string().min(1).max(128),version:z.int().positive()})]).optional()}).merge(withAthlete).merge(withIdempotency),
+  z.object({
+    operation: z.literal("trainerDay"),
+    action: z.enum(["status", "connect", "disconnect", "preview", "send", "check"]),
+    confirm: z.string().max(128).optional(),
+    calendarDate: isoDate.optional(),
+    target: z.strictObject({
+      type: z.literal("plan"), planId: uuid, sessionKey: z.string().min(1).max(128), version: z.int().positive()
+    }).optional()
+  }).merge(withAthlete).merge(withIdempotency),
   z.object({operation:z.literal("getEveryday"),date:z.iso.date().optional()}).merge(withAthlete),
   z.object({operation:z.literal("saveEveryday"),entry:entrySchema,expectedVersion:z.int().nonnegative(),accepted:z.literal(true)}).merge(withAthlete).merge(withIdempotency),
   z.object({ operation: z.literal("listAthletes") }),

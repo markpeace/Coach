@@ -1,14 +1,24 @@
 import "server-only";
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, ne, desc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { athletes, plans, planVersions, workouts, tdLinks, tdDeliveries as sent } from "@/db/schema";
 import { planPayloadSchema, type CoachOperation } from "@/domain/contracts";
 import { acceptedRide } from "@/domain/cycling";
 import { DomainError } from "@/domain/invariants";
-import {localClock} from "@/domain/everyday";
+import { localClock } from "@/domain/everyday";
 import { calendarCandidate } from "./trainerday";
-import { enabled, session, digest, fail, ticket, disconnect, linkFor, type Link } from "./trainerday-oauth";
-import { calendar, createEvent, spin, verify } from "./trainerday-calendar";
+import {
+  enabled,
+  session,
+  digest,
+  fail,
+  ticket,
+  disconnect,
+  linkFor,
+  production,
+  type Link,
+} from "./trainerday-oauth";
+import { calendar, createEvent, verify } from "./trainerday-calendar";
 
 type Input = Extract<CoachOperation, { operation: "trainerDay" }>;
 type Target = NonNullable<Input["target"]>;
@@ -25,15 +35,12 @@ const summary = (r: Receipt) => ({
   workoutId: r.workoutId,
   issues: r.issues,
   checkedAt: r.checkedAt,
-  target:
-    r.sessionRef === "test"
-      ? { type: "test", date: r.snapshot.date }
-      : {
-          type: "plan",
-          planId: r.sessionRef.split("/")[0],
-          sessionKey: r.snapshot.key,
-          version: r.snapshot.version,
-        },
+  target: {
+    type: "plan",
+    planId: r.sessionRef.split("/")[0],
+    sessionKey: r.snapshot.key,
+    version: r.snapshot.version,
+  },
 });
 
 async function check(receipt: Receipt, access: Access) {
@@ -72,7 +79,6 @@ async function check(receipt: Receipt, access: Access) {
 
 type Executor = Pick<ReturnType<typeof db>, "select">;
 async function selectRide(executor: Executor, link: Link, target: Target, ftp: number, lock = false) {
-  if (target.type === "test") return spin(target.date, ftp);
   const { planId, sessionKey, version } = target;
   const query = executor
     .select()
@@ -120,10 +126,11 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     .where(and(eq(athletes.id, athleteId), eq(athletes.active, true)));
   if (!athlete) fail("Choose an active Coach profile");
   const today = localClock(athlete.timezone).date;
+  const environment = production() ? "production" : "preview";
   const link = await linkFor(athleteId);
   if (!link) {
     if (action === "connect") return ticket(athleteId);
-    if (action === "status") return { enabled: true, connected: false, today };
+    if (action === "status") return { enabled: true, connected: false, today, environment };
     fail("Connect TrainerDay first");
   }
   if (action === "connect") fail("Check the current connection before changing riders");
@@ -133,9 +140,16 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     return disconnect(link);
   }
   if (action === "status") {
-    const recent = await db().select().from(sent).where(scoped(link)).orderBy(desc(sent.createdAt)).limit(8);
+    // The retired standalone pilot receipt is retained only for recovery.
+    const recent = await db()
+      .select()
+      .from(sent)
+      .where(and(scoped(link), ne(sent.sessionRef, "test")))
+      .orderBy(desc(sent.createdAt))
+      .limit(8);
     const base = {
       enabled: true,
+      environment,
       connected: true,
       today,
       profile: athlete.displayName,
@@ -144,7 +158,11 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     };
     try {
       const a = await session(link);
-      return { ...base, ready: true, username: a.username, ftpWatts: a.ftp };
+      const current = { ...base, ready: true, username: a.username, ftpWatts: a.ftp };
+      // Count the chosen day only on an explicit request. Keep unrelated event content out of chat.
+      if (!op.calendarDate) return current;
+      const entries = await calendar(a.headers, op.calendarDate);
+      return { ...current, calendar: { date: op.calendarDate, eventCount: entries.length } };
     } catch (e) {
       return {
         ...base,
@@ -155,7 +173,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     }
   }
   if (!target) fail("Choose one ride first");
-  const ref = target.type === "test" ? "test" : target.planId + "/" + target.sessionKey;
+  const ref = target.planId + "/" + target.sessionKey;
   const [prior] = await db()
     .select()
     .from(sent)
@@ -163,10 +181,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
   const access = await session(link);
   if (prior) {
     if (action === "check") return check(prior, access);
-    if (
-      prior.snapshot.version !== (target.type === "test" ? 1 : target.version) ||
-      (target.type === "test" && prior.snapshot.date !== target.date)
-    )
+    if (prior.snapshot.version !== target.version)
       fail("A different version or date was already sent. Check the receipt before moving this ride.");
     if (action === "send" && op.confirm !== prior.fingerprint) fail("Reopen the current receipt");
     return { ...summary(prior), alreadyReserved: true };
@@ -189,7 +204,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
   if (action === "send" && op.confirm !== fingerprint)
     fail("Review this exact ride and connection before sending");
   const entries = await calendar(access.headers, ride.date);
-  if (entries.some((e) => e.title === ride.title) || (target.type === "test" && entries.length))
+  if (entries.some((e) => e.title === ride.title))
     fail("That calendar slot is occupied. Check TrainerDay before sending.");
   if (action === "preview")
     return {

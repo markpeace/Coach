@@ -132,6 +132,6 @@ Conversational-runtime changes should verify:
 6. athlete isolation and live-data preservation remain unchanged;
 7. remote Preview evidence is used only when host integration itself must be tested.
 
-## Connected training in Preview
+## Connected training
 
-The [TrainerDay pilot](trainerday-preview.md) adds a branch-gated trainerDay operation to coach_write, with an external-write annotation. Chat and the web profile share the same delivery reservations and checks. Never submit credentials to the tool. No new ChatGPT plugin is required.
+The [TrainerDay integration](trainerday-preview.md) adds a branch-gated trainerDay operation to coach_write, with an external-write annotation. Chat and the web profile share the same delivery reservations and checks. Never submit credentials to the tool. No new ChatGPT plugin is required.

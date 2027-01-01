@@ -10,7 +10,7 @@ type Response = Partial<Receipt> & {
   enabled?: boolean;
   connected?: boolean;
   ready?: boolean;
-  today?: string;
+  environment?: "production" | "preview";
   profile?: string;
   username?: string;
   ftpWatts?: number;
@@ -93,7 +93,7 @@ export function TrainerDayPanel({ athleteId, call, rides }: Props) {
   const ride = result?.ride;
   return (
     <section className="card" aria-label="TrainerDay" style={{ marginBlock: 16, overflowWrap: "anywhere" }}>
-      <p className="eyebrow">Connected training · Preview</p>
+      <p className="eyebrow">Connected training{link?.environment === "preview" ? " · Preview" : ""}</p>
       <h2>TrainerDay</h2>
       {link?.connected ? (
         <p>
@@ -109,7 +109,12 @@ export function TrainerDayPanel({ athleteId, call, rides }: Props) {
       ) : (
         <p>Send a cycling session from your agreed week to your TrainerDay calendar.</p>
       )}
-      <p className="muted">You choose what to send. Ride results stay in TrainerDay for now.</p>
+      <p className="muted">
+        {link?.ready && !rides
+          ? "Open an agreed week to preview and send a structured ride. "
+          : "You choose what to send. "}
+        Ride results stay in TrainerDay for now.
+      </p>
       <div className="actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {link && !link.connected && (
           <button type="button" className="button" disabled={busy} onClick={() => act("connect")}>
@@ -122,15 +127,6 @@ export function TrainerDayPanel({ athleteId, call, rides }: Props) {
               Preview {r.label}
             </button>
           ))}
-        {link?.ready && !rides && link.today && !link.recent?.some((r) => r.target.type === "test") && (
-          <button
-            className="button"
-            disabled={busy}
-            onClick={() => act("preview", { type: "test", date: link.today! })}
-          >
-            Preview a 10 min test today
-          </button>
-        )}
         <button className="button secondary" disabled={busy} onClick={() => act("status")}>
           Refresh
         </button>

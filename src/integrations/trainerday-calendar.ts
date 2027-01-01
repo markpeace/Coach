@@ -2,40 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { calendarCandidate, differences } from "./trainerday";
 import { fail, provider } from "./trainerday-oauth";
-import { expandRide, type AcceptedRide } from "@/domain/cycling";
-
-export function spin(date: string, ftpWatts: number): AcceptedRide {
-  const steps = expandRide({
-    ftpWatts,
-    groups: [
-      {
-        repeats: 1,
-        steps: [
-          { name: "Settle in", kind: "warmup", seconds: 120, startPct: 45 },
-          { name: "Find your rhythm", kind: "effort", seconds: 120, startPct: 55, rpm: 80 },
-          { name: "A little lift", kind: "effort", seconds: 120, startPct: 60, rpm: 85 },
-          { name: "Ease back", kind: "recovery", seconds: 120, startPct: 55, rpm: 80 },
-          { name: "Spin down", kind: "cooldown", seconds: 120, startPct: 45 },
-        ],
-        cues: [
-          { pass: 1, step: 1, offset: 20, text: "Settle in. Can you see your heart rate?" },
-          { pass: 1, step: 3, offset: 15, text: "A little quicker. Keep it comfortable." },
-          { pass: 1, step: 5, offset: 90, text: "Ease off. How did that feel?" },
-        ],
-      },
-    ],
-  });
-  return {
-    date,
-    key: "preview-spin",
-    version: 1,
-    ftpWatts,
-    seconds: 600,
-    title: "Coach Preview - Easy spin",
-    intent: "Ten easy minutes to check the trainer, heart rate and on-screen prompts.",
-    steps,
-  };
-}
+import type { AcceptedRide } from "@/domain/cycling";
 
 const id = z.union([z.string().min(1), z.number().int()]).transform(String);
 const event = z.object({

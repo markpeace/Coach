@@ -7,17 +7,27 @@ import { athletes, tdAuth, tdLinks } from "@/db/schema";
 import { DomainError } from "@/domain/invariants";
 import { env } from "@/env";
 
-export const origin = "https://coach-git-preview-coach-mvp-owner-mark-peaces-projects-a5248ac1.vercel.app";
-const callback = origin + "/api/trainerday/callback";
+const productionOrigin = "https://coach-mark-peaces-projects-a5248ac1.vercel.app";
+const previewOrigin = "https://coach-git-preview-coach-mvp-owner-mark-peaces-projects-a5248ac1.vercel.app";
+export const production = () => process.env.COACH_RUNTIME_ENV === "production";
+export const origin = () => (production() ? productionOrigin : previewOrigin);
+const callback = () => origin() + "/api/trainerday/callback";
 const api = "https://api.trainerday.com";
 const scopes = ["athlete:read", "calendar:read", "calendar:write"];
 export function enabled() {
+  const {
+    VERCEL_ENV,
+    VERCEL_GIT_COMMIT_REF,
+    COACH_RUNTIME_ENV,
+    TRAINERDAY_CLIENT_ID,
+    TRAINERDAY_CLIENT_SECRET,
+  } = process.env;
+  if (!TRAINERDAY_CLIENT_ID || !TRAINERDAY_CLIENT_SECRET) return false;
+  if (production()) return VERCEL_ENV === "production" && VERCEL_GIT_COMMIT_REF === "main";
   return (
-    process.env.VERCEL_ENV === "preview" &&
-    process.env.VERCEL_GIT_COMMIT_REF === "preview/coach-mvp-owner" &&
-    process.env.COACH_RUNTIME_ENV !== "production" &&
-    !!process.env.TRAINERDAY_CLIENT_ID &&
-    !!process.env.TRAINERDAY_CLIENT_SECRET
+    (!COACH_RUNTIME_ENV || COACH_RUNTIME_ENV === "preview") &&
+    VERCEL_ENV === "preview" &&
+    VERCEL_GIT_COMMIT_REF === "preview/coach-mvp-owner"
   );
 }
 export function fail(message: string): never {
@@ -26,7 +36,7 @@ export function fail(message: string): never {
 export const nonce = () => randomBytes(32).toString("base64url");
 export const digest = (s: string) => createHash("sha256").update(s).digest("hex");
 function key() {
-  return Buffer.from(hkdfSync("sha256", env().SESSION_SECRET, origin, "trainerday-grants-v1", 32));
+  return Buffer.from(hkdfSync("sha256", env().SESSION_SECRET, origin(), "trainerday-grants-v1", 32));
 }
 type Grant = { access: string; refresh: string; expires: number };
 type Identity = { account: string; username: string; ftp: number | null };
@@ -119,7 +129,7 @@ export async function ticket(athleteId: string) {
     pending: null,
   };
   await db().insert(tdAuth).values(v).onConflictDoUpdate({ target: tdAuth.athleteId, set: v });
-  return { connectUrl: origin + "/api/trainerday/connect?ticket=" + ticket, expiresInMinutes: 10 };
+  return { connectUrl: origin() + "/api/trainerday/connect?ticket=" + ticket, expiresInMinutes: 10 };
 }
 async function athleteName(id: string) {
   const [a] = await db()
@@ -154,7 +164,7 @@ export async function begin(value: string, browser: string) {
   const url = new URL(api + "/oauth/authorize");
   url.search = new URLSearchParams({
     client_id: process.env.TRAINERDAY_CLIENT_ID!,
-    redirect_uri: callback,
+    redirect_uri: callback(),
     response_type: "code",
     scope: scopes.join(" "),
     state,
@@ -170,7 +180,7 @@ export async function exchange(state: string, browser: string, code: string) {
     .returning();
   if (!row || !code) fail("Approval was cancelled or expired. Reopen Coach to try again.");
   const name = await athleteName(row.athleteId);
-  const grant = await token({ grant_type: "authorization_code", code, redirect_uri: callback });
+  const grant = await token({ grant_type: "authorization_code", code, redirect_uri: callback() });
   const profile = await identity(grant.access);
   const [saved] = await db()
     .update(tdAuth)
