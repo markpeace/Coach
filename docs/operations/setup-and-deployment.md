@@ -46,12 +46,14 @@ Apply additive repository migrations to the corresponding environment database b
 
 After deployment:
 
-1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.6.0`, the correct environment, `coaching: coach-journal-v1` and `everyday: true` after migration `0004_everyday.sql`. See [release checks](everyday-verification.md).
+1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.7.0`, the correct environment, `coaching: coach-trails-v1`, `everyday: true`, `journal: true` and `trails: true` after migration `0004_everyday.sql`. See [release checks](everyday-verification.md).
 2. `/today` redirects to `/login` without a household session.
 3. Valid household login sets an httpOnly cookie and reaches the app.
 4. Invalid bearer authentication returns 401 from `/api/v1/action`.
 5. Valid web and Action calls reach the dedicated Neon database.
 6. The Playwright MVP loop passes at mobile and desktop widths on a disposable local database. Never point fixture tests at an owner environment.
+
+Check [personal trails](../product/personal-trails.md) through the authenticated plugin as well as the web boundary. The 0.7.0 change uses the existing ledger. No stamp data migration is needed.
 
 ## Production
 

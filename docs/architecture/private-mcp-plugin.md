@@ -112,6 +112,10 @@ Coach
 
 Do not repoint one Plugin between environments. Preview may move ahead; Production changes only through explicit release/promotion.
 
+## Personal trails
+
+The [stamp book](../product/personal-trails.md) extends the existing saveEveryday entry union and daily reads. The authoring contract and examples of field syntax travel in the runtime guide. A stamp save can return both the ordinary structured receipt and an MCP image block. Hosts that have discovered coach_get_stamp can request one picture. Older lists can read the earned date with coach_get_today. Art is rendered on the same server from the same geometry as the app. Never send raw athlete content to an external rendering service.
+
 ## Skill role
 
 `skills/coach/SKILL.md` remains a distribution/reference representation of the behavioural specification. It is not required for private runtime correctness. A later submitted Plugin may bundle a Skill while using the same MCP server.

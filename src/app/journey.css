@@ -662,16 +662,165 @@ details.card > summary::-webkit-details-marker,
 .print:nth-child(3n) .postage {
   transform: rotate(-2deg);
 }
-.print.example .postage {
-  filter: grayscale(0.65) opacity(0.65) drop-shadow(0 2px 2px #24152236);
+.stamp-face {
+  display: block;
+  background: #34243a;
+  border: 0.35em solid #34243a;
+  color: #fff4d9;
+  text-align: center;
 }
-.stamp-teaser .print.example .postage {
-  filter: drop-shadow(0 2px 2px #24152236);
+.stamp-face svg {
+  display: block;
+  width: 100%;
+  height: auto;
 }
-.stamp-teaser .print.example strong:after {
-  content: " · idea";
-  font-weight: 450;
-  color: var(--muted);
+.stamp-face span {
+  display: block;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.68;
+  font-weight: 650;
+}
+.postage {
+  padding: 6%;
+  font-size: 12cqi;
+  background: #fff1d1;
+  --hole: transparent 2.1px, black 2.6px;
+  mask:
+    radial-gradient(circle at top, var(--hole)) top/10% 52% repeat-x,
+    radial-gradient(circle at bottom, var(--hole)) bottom/10% 52% repeat-x,
+    radial-gradient(circle at left, var(--hole)) left/52% 8.333% repeat-y,
+    radial-gradient(circle at right, var(--hole)) right/52% 8.333% repeat-y;
+  mask-composite: add, intersect, add;
+}
+.print {
+  container-type: inline-size;
+  overflow-wrap: anywhere;
+}
+.print .postage {
+  font-size: clamp(6px, 8cqi, 11px);
+  padding: clamp(4px, 6cqi, 10px);
+}
+.proof .postage {
+  font-size: 12px;
+  padding: 10px;
+}
+.proof,
+.album,
+.next-clue,
+.sheet {
+  overflow-wrap: anywhere;
+}
+.first-page {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 26px;
+  align-items: center;
+  padding: clamp(26px, 4.8vw, 60px);
+  margin-bottom: var(--space);
+  background:
+    radial-gradient(ellipse at 85% 90%, #74485900 0%, #362c49 82%),
+    linear-gradient(135deg, #37294d, #83495a);
+  color: #fff5e3;
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+}
+.first-page .eyebrow {
+  color: #ffcb90;
+  margin: 0 0 18px;
+}
+.first-page h2 {
+  font-size: clamp(1.85rem, 3.2vw, 2.8rem);
+  letter-spacing: -0.045em;
+  color: inherit;
+}
+.first-page p:not(.eyebrow) {
+  max-width: 45ch;
+  line-height: 1.55;
+  color: #f8e9e4;
+}
+.first-page .invite-quote {
+  font: italic 1.19rem var(--display);
+  margin: 24px 0 18px;
+}
+.first-page .button {
+  background: #ffcf9f;
+  color: #34243a;
+}
+.first-page .button:hover {
+  background: #ffe7be;
+}
+.letter {
+  display: block;
+  width: 100%;
+}
+.empty-teaser {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.97rem;
+  line-height: 1.4;
+}
+.empty-teaser .letter {
+  width: 30%;
+  flex: none;
+  padding: 4px;
+  background: #473553;
+  border-radius: 14px;
+}
+.next-clue {
+  background: #f5eae1;
+  border: 1px solid #f2d8c4;
+  border-radius: 16px;
+  padding: 18px;
+  margin-bottom: var(--space);
+}
+.next-clue.card {
+  padding: clamp(22px, 3.2vw, 36px);
+  background: linear-gradient(110deg, #fce8d7, #f8f0e7);
+}
+.next-clue .eyebrow {
+  margin: 0 0 10px;
+  color: #963b24;
+}
+.next-clue h3 {
+  font: 500 1.36rem var(--display);
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.next-clue.card h3 {
+  font-size: 1.68rem;
+}
+.next-clue p:not(.eyebrow) {
+  line-height: 1.5;
+  margin: 8px 0 0;
+  max-width: 70ch;
+}
+.next-clue .muted {
+  font-size: 0.9rem;
+}
+.next-clue:last-child {
+  margin-bottom: 0;
+}
+@media (max-width: 700px) {
+  .first-page {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 23px;
+    border-radius: 20px;
+  }
+  .first-page .letter {
+    grid-row: 1;
+    width: 52%;
+    margin: auto;
+  }
+  .first-page .button {
+    width: 100%;
+  }
+  .first-page .invite-quote {
+    font-size: 1.07rem;
+    margin-top: 15px;
+  }
 }
 .album-header,
 .hero {
@@ -745,15 +894,6 @@ details.card > summary::-webkit-details-marker,
   border-radius: 16px;
   padding: 14px 18px;
   margin-bottom: 16px;
-}
-.log-notice.sparkle {
-  background: #faeac7;
-  animation: press 0.35s ease-out;
-}
-.log-notice a {
-  font-size: 0.84rem;
-  text-decoration: underline;
-  margin-left: auto;
 }
 @keyframes press {
   0% {

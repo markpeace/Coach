@@ -41,6 +41,15 @@ test("complete persistent coaching loop with explicit athlete isolation",async({
  const progress=await op(page,{operation:"getProgress",athleteId:alex.id,periodStart:"2026-09-14",periodEnd:"2026-09-20"});expect(progress.factualSummary.completed).toBe(3);
  await op(page,{operation:"createReview",athleteId:alex.id,periodStart:"2026-09-14",periodEnd:"2026-09-20",summary:"All planned sessions were completed with recoverable effort.",goalAssessments:[{goalId:numericGoal.id,status:"progressing",summary:"Aerobic work is consistent; more benchmark evidence is needed."}],recommendedDirection:"Keep strength load stable and add modest easy-run duration.",evidenceRefs:[`workout:${strength.id}`],idempotencyKey:key("review")});
  const next=await op(page,{operation:"getPlanningContext",athleteId:alex.id,weekStart:"2026-09-21"});expect(next.previousReview.summary).toContain("All planned sessions");
+ const commemorate=(title:string,source:{type:string;id:string})=>op(page,{
+   operation:"saveEveryday",athleteId:alex.id,accepted:true,expectedVersion:0,idempotencyKey:key("award"),
+   entry:{kind:"stamp",id:crypto.randomUUID(),title,inscription:"You made a decision based on how you felt.",source,retired:false,
+     art:{background:"#422459",caption:"PAUSE",alt:"A pale moon",layers:[{ink:"#fddda6",x:30,y:40,r:16}]}}
+ });
+ await commemorate("Listening in",{type:"workout",id:strength.id});
+ await commemorate("Room to reflect",{type:"review",id:next.previousReview.id});
+ const collection=await op(page,{operation:"getToday",athleteId:alex.id,date:week});
+ expect(collection.journal.stamps.map((s:{title:string})=>s.title).sort()).toEqual(["Listening in","Room to reflect"]);
  const blairContext=await op(page,{operation:"getAthleteContext",athleteId:blair.id});expect(blairContext.entries).toHaveLength(0);expect(JSON.stringify(blairContext)).not.toContain("30 minute 5K");
  const wrong=await page.request.post("/api/v1/action",{data:{operation:"getPlan",athleteId:blair.id,planId:draft.id}});expect(wrong.status()).toBe(404);
  await page.goto("/athlete");await page.getByLabel("Active athlete").selectOption(alex.id);await expect(page.getByRole("heading",{name:`Alex ${suffix}`})).toBeVisible();await expect(page.getByText("Coach Rowan")).toBeVisible();

@@ -20,7 +20,7 @@ describe("Coach distribution/reference Skill", () => {
     const fm = frontmatter(skill);
     expect(fm).toMatch(/^name: coach$/m);
     expect(fm).toMatch(/^description: .+$/m);
-    expect(fm).toContain('version: "0.6.0"');
+    expect(fm).toContain('version: "0.7.0"');
     expect(skill).toContain("distribution/reference form");
     expect(skill).toContain("a separately activated Skill is not a runtime dependency");
   });

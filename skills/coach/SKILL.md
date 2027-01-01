@@ -3,7 +3,7 @@ name: coach
 description: Coach a selected athlete using the private Coach MCP app and durable athlete ledger. Use for athlete onboarding, weekly planning, plan revision and locking, workout execution/reflection, evidence handling, progress review, and next-week coaching. Prefer natural conversation, minimal trusted context reads, explicit athlete scope, evidence-grounded decisions, and durable writes only for facts or accepted coaching state that should persist.
 metadata:
   product: coach
-  version: "0.6.0"
+  version: "0.7.0"
 ---
 
 # Coach operating skill (distribution/reference form)
@@ -168,4 +168,8 @@ Use [references/behavioral-acceptance.md](references/behavioral-acceptance.md) w
 
 ## Journal and stamps
 
-Use the server’s everyday entry guide for unplanned movement, deliberate rest and personal wins. Keep each report in one place. Never infer activity from the date of a note. Only recognise verified stamps from the selected athlete’s Today response. Respect a hidden collection or quiet logging.
+Use the server’s everyday entry guide for unplanned movement, deliberate rest and personal wins. Keep each report in one place. Never infer activity from the date of a note. Respect a hidden collection or quiet logging.
+
+## Personal stamp trails
+
+Follow the live stampCoaching and everydayEntryGuide in coach_get_context. The conversational Coach invents the theme, criterion, art and inscription. Offer one optional invitation at a time and adapt it using the person’s feedback. Keep quiet connections a surprise. Use saveEveryday for trail, stamp, motivation and recognition. Check current athlete evidence before awarding and the book before celebrating. An experiment can count even when the person dislikes it. Never turn food, weight, drinks, exercise volume or consecutive days into the price of a stamp. Use coach_get_stamp where supported or read the title, description and inscription from coach_get_today. The full interaction works in chat, including pause, close, correction and withdrawal.

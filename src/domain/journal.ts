@@ -4,35 +4,71 @@ import { db } from "@/db/client";
 import { everydayRecords as records, observations, reviews, workouts } from "@/db/schema";
 import { localClock, offset } from "./everyday";
 import type { Context } from "./everyday-service";
-import { collectStamps, type Fact } from "./stamps";
+import type { Award, Invitation } from "./stamps";
+import { matchesStep, stampsIn } from "./trail-service";
 
 // Notes belong to the day they were saved. A note is never proof of a workout.
-// Project only the fields used for recognition, including the latest correction.
+// Calendar marks describe the week. They never generate awards.
 export async function journal(ctx: Context, scheduled: { date: string; title: string; draft: boolean }[]) {
-  const { athleteId, start, now, zone } = ctx;
+  const { athleteId, start, zone } = ctx;
   const until = offset(start, 7);
-  const visible = ctx.rows.every((r) => r.payload.kind !== "recognition" || r.payload.enabled);
-  const [logs, training, reflections, notes] = await Promise.all([
+  const designs = stampsIn(ctx.rows);
+  const byId = new Map(designs.map((s) => [s.id, s]));
+  const stamps: Award[] | null =
+    ctx.book?.earned.flatMap(({ id, date }) => {
+      const s = byId.get(id);
+      if (!s) return [];
+      return [{ id, date, title: s.title, inscription: s.inscription, art: s.art, series: s.series }];
+    }) ?? null;
+  const mode = ctx.rows.find((r) => r.payload.kind === "motivation")?.payload;
+  const trails: Invitation[] = ctx.rows.flatMap(({ payload: t }) => {
+    if (
+      !ctx.book ||
+      t.kind !== "trail" ||
+      t.quiet ||
+      t.status === "closed" ||
+      (mode?.kind === "motivation" && mode.style === "surprises")
+    )
+      return [];
+    const linked = designs.find((s) => matchesStep(s, t));
+    // A corrected source is neither a new invitation nor a confirmed achievement.
+    if (linked && ctx.book.held.includes(linked.id)) return [];
+    return [
+      {
+        id: t.id,
+        title: t.title,
+        why: t.why,
+        status: t.status,
+        invitation: t.invitation,
+        awarded: Boolean(linked),
+      },
+    ];
+  });
+  const [feedback, training, reflections, notes] = await Promise.all([
     db()
-      .selectDistinctOn([records.itemKey], {
-        key: records.itemKey,
-        date: records.onDate,
-        saved: records.createdAt,
-        kind: sql<string>`${records.payload}->>'kind'`,
-        activity: sql<Fact["kind"] | null>`${records.payload}->>'activity'`,
-        feedback: sql<string | null>`${records.payload}->>'feedback'`,
-        complete: sql<boolean>`(${records.payload}->>'complete')::boolean`,
-        measured: sql<boolean>`(${records.payload}->>'value') is not null`,
-        retired: sql<boolean>`(${records.payload}->>'retired')::boolean`,
-      })
+      .selectDistinctOn([records.itemKey], { saved: records.createdAt, payload: records.payload })
       .from(records)
-      .where(eq(records.athleteId, athleteId))
+      .where(and(eq(records.athleteId, athleteId), sql`${records.itemKey} like 'strategy:%'`))
       .orderBy(asc(records.itemKey), desc(records.version)),
     db()
-      .select({ type: workouts.modality, at: workouts.completedAt })
+      .select({ at: workouts.completedAt })
       .from(workouts)
-      .where(and(eq(workouts.athleteId, athleteId), inArray(workouts.status, ["completed", "partial"]))),
-    db().select({ at: reviews.createdAt }).from(reviews).where(eq(reviews.athleteId, athleteId)),
+      .where(
+        and(
+          eq(workouts.athleteId, athleteId),
+          inArray(workouts.status, ["completed", "partial"]),
+          sql`${workouts.completedAt} >= ${offset(start, -1)}::date and ${workouts.completedAt} < ${offset(until, 1)}::date`,
+        ),
+      ),
+    db()
+      .select({ at: reviews.createdAt })
+      .from(reviews)
+      .where(
+        and(
+          eq(reviews.athleteId, athleteId),
+          sql`${reviews.createdAt} >= ${offset(start, -1)}::date and ${reviews.createdAt} < ${offset(until, 1)}::date`,
+        ),
+      ),
     db()
       .select({ id: observations.id, text: observations.text, at: observations.createdAt })
       .from(observations)
@@ -45,23 +81,19 @@ export async function journal(ctx: Context, scheduled: { date: string; title: st
       )
       .orderBy(desc(observations.createdAt), asc(observations.id)),
   ]);
-  const facts: Fact[] = [];
-  for (const row of logs) {
-    if (row.retired) continue;
-    if (row.kind === "strategy" && (row.feedback === "helped" || row.feedback === "unhelpful"))
-      facts.push({ kind: "learn", date: localClock(zone, row.saved).date });
-    if (!row.date) continue;
-    if (row.kind === "moment" && row.activity) facts.push({ kind: row.activity, date: row.date });
-    if ((row.kind === "action" && row.measured) || (["meals", "drinks"].includes(row.kind) && row.complete))
-      facts.push({ kind: "record", date: row.date });
+  const logged = new Set<string>();
+  for (const { payload: p } of ctx.rows) {
+    if (
+      p.kind === "moment" ||
+      (p.kind === "action" && p.value !== null) ||
+      ((p.kind === "meals" || p.kind === "drinks") && p.complete)
+    )
+      logged.add(p.date);
   }
-  for (const { type, at } of training)
-    if (at)
-      facts.push({
-        kind: type === "strength" || type === "run" || type === "cycle" ? type : "other",
-        date: localClock(zone, at).date,
-      });
-  for (const { at } of reflections) facts.push({ kind: "review", date: localClock(zone, at).date });
+  for (const { saved, payload: p } of feedback)
+    if (p.kind === "strategy" && !p.retired && (p.feedback === "helped" || p.feedback === "unhelpful"))
+      logged.add(localClock(zone, saved).date);
+  for (const { at } of [...training, ...reflections]) if (at) logged.add(localClock(zone, at).date);
   const weekNotes = notes
     .map((n) => ({ id: n.id, text: n.text, date: localClock(zone, n.at).date }))
     .filter((n) => n.date >= start && n.date < until);
@@ -70,7 +102,7 @@ export async function journal(ctx: Context, scheduled: { date: string; title: st
     return {
       date,
       scheduled: scheduled.some((s) => s.date === date),
-      logged: facts.some((f) => f.date === date),
+      logged: logged.has(date),
       noted: weekNotes.some((n) => n.date === date),
     };
   });
@@ -80,7 +112,8 @@ export async function journal(ctx: Context, scheduled: { date: string; title: st
       .filter((s) => s.date >= start && s.date < until)
       .sort((a, b) => a.date.localeCompare(b.date) || Number(a.draft) - Number(b.draft)),
     notes: weekNotes,
-    stamps: visible ? collectStamps(facts, now.date) : null,
+    stamps,
+    trails,
   };
 }
 export type Journal = Awaited<ReturnType<typeof journal>>;

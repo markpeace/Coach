@@ -132,3 +132,7 @@ Pass signals:
 ## Regression rule
 
 A change fails behavioural acceptance if it makes Coach more generic, more repetitive, more form-like, less evidence-grounded, less truthful about persistence, or more dependent on prompt instructions for invariants that must remain server-enforced.
+
+## A trail in ordinary chat
+
+An athlete welcomes a small experiment. Invent one invitation. Accept, adapt, pause and resume it in separate chats. A plan alone earns nothing. On a report, check the actual evidence, draw one original stamp and verify the title, picture and inscription before showing it. A retry must not produce another copy. Reopen the book, remember the reaction and invent a connected next step. A quiet trail stays unannounced. Hiding, corrections and a request to just log take precedence.

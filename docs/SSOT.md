@@ -21,7 +21,8 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 
 ## Current durable product memory
 
-- [Daily journal and stamp book](product/daily-journal.md) covers the app, recognition rules, shared entry model and real-use questions for CCH-52 to CCH-55.
+- [Personal stamp trails](product/personal-trails.md) covers conversational authorship, evidence, illustrations, correction and withdrawal in Coach 0.7.0. It supersedes the computed awards from 0.6.
+- [Daily journal](product/daily-journal.md) covers Today, quick logging, the shared entry model and real-use questions.
 
 - `docs/product/product-definition.md`: landed product purpose, user model, experience principles and known domain concepts.
 - `docs/product/athlete-foundation.md`: athlete identity, persona, priorities, qualitative/quantitative goal model, events, locations/equipment and metrics foundation.

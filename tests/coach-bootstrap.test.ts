@@ -11,8 +11,8 @@ import {
 describe("Coach MCP bootstrap contract", () => {
   it("pins the private runtime to an explicit Preview revision", () => {
     expect(COACH_RUNTIME_ENVIRONMENT).toBe("preview");
-    expect(COACH_BEHAVIOURAL_CONTRACT_REVISION).toBe("coach-journal-v1");
-    expect(COACH_MCP_SERVER_VERSION).toBe("0.6.0");
+    expect(COACH_BEHAVIOURAL_CONTRACT_REVISION).toBe("coach-trails-v1");
+    expect(COACH_MCP_SERVER_VERSION).toBe("0.7.0");
     expect(COACH_BEHAVIOURAL_CONTRACT.environment).toBe("preview");
     expect(COACH_BEHAVIOURAL_CONTRACT.behaviouralContractRevision).toBe(COACH_BEHAVIOURAL_CONTRACT_REVISION);
   });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { motivation, stamp, trail } from "./stamps";
 
 const text = (n = 240) => z.string().trim().min(1).max(n);
 const amount = z.number().nonnegative().max(100000);
@@ -78,6 +79,9 @@ const diary = { date: day, note: text(350).optional() };
 export const entrySchema = z
   .discriminatedUnion("kind", [
     goal,
+    motivation,
+    trail,
+    stamp,
     z.strictObject({ kind: z.literal("recognition"), enabled: z.boolean() }),
     z.strictObject({
       kind: z.literal("moment"), id, ...diary,
@@ -178,6 +182,7 @@ export const group = (m: Measure) =>
   m === "free" || m === "units" ? "drinks" : m === "lunch" || m in nutrients ? "meals" : "action";
 export function key(v: Entry) {
   switch (v.kind) {
+    case "motivation": return "motivation";
     case "recognition": return "recognition";
     case "drinks":
     case "meals":

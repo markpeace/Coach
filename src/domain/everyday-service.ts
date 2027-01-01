@@ -17,6 +17,7 @@ import {
   type Goal,
   type RecordView,
 } from "./everyday";
+import { isVisible, resolveStamps, stampsIn, validateTrailWrite } from "./trail-service";
 import { DomainError } from "./invariants";
 
 export async function everyday(athleteId: string, date?: string, zone?: string) {
@@ -65,13 +66,19 @@ export async function everyday(athleteId: string, date?: string, zone?: string) 
       history.find((v) => localClock(zone!, v.createdAt).date <= offset(first, 6)) ?? history.at(-1);
     return summary(asOf?.payload.kind === "goal" ? asOf.payload : g, first, rows);
   }
-  const selected = rows.filter((r) => !("retired" in r.payload && r.payload.retired));
+  const enabled = isVisible(rows);
+  const selected = rows.filter(
+    ({ payload: p }) =>
+      !("retired" in p && p.retired) && (enabled || (p.kind !== "trail" && p.kind !== "stamp")),
+  );
+  const book = enabled ? await resolveStamps(db(), athleteId, zone, now.date, stampsIn(selected)) : null;
   return {
     athleteId,
     now,
     zone,
     start,
     rows: selected,
+    book,
     week: tracking.map((g) => forWeek(g, start)),
     previous: tracking.map((g) => forWeek(g, previous)),
     due: goals.filter((g) => due(g, now, rows)).map((g) => g.id),
@@ -84,8 +91,26 @@ export function brief(ctx: Context) {
   );
   return {
     ...ctx,
+    book: ctx.book && {
+      held: ctx.book.held,
+      recent: ctx.book.earned.slice(0, 6).map(({ id, date }) => {
+        const s = ctx.rows.find((r) => r.itemKey === "stamp:" + id)?.payload;
+        if (s?.kind === "stamp")
+          return {
+            id,
+            date,
+            title: s.title,
+            series: s.series,
+            inscription: s.inscription,
+            forStep: s.forStep,
+            feedback: s.feedback,
+          };
+      }),
+    },
     rows: ctx.rows
       .filter(({ payload: p }) => {
+        if (p.kind === "motivation") return true;
+        if (p.kind === "trail") return p.status !== "closed";
         if (p.kind === "moment" || p.kind === "recognition") return true;
         if (p.kind === "goal") return !p.paused;
         if (p.kind === "strategy") return visible.some((g) => g.id === p.goalId && g.mode !== "log");
@@ -114,7 +139,14 @@ function validateLink(v: Entry, goals: Goal[], now: string, old?: RecordView) {
       throw new DomainError("VALIDATION", "Use a new goal for a different measure");
     return;
   }
-  if (v.kind === "favourite" || v.kind === "recognition") return;
+  if (
+    v.kind === "favourite" ||
+    v.kind === "recognition" ||
+    v.kind === "motivation" ||
+    v.kind === "trail" ||
+    v.kind === "stamp"
+  )
+    return;
   if (v.kind === "moment") {
     if (v.date > now) throw new DomainError("VALIDATION", "Use today or an earlier day for your journal");
     if (old?.payload.kind === "moment" && old.payload.date !== v.date)
@@ -179,12 +211,23 @@ export async function writeEveryday(op: Extract<CoachOperation, { operation: "sa
       .from(records)
       .where(and(eq(records.athleteId, athleteId), isNull(records.onDate)))
       .orderBy(asc(records.itemKey), desc(records.version));
-    validateLink(
-      entry,
-      settings.flatMap((r) => (r.payload.kind === "goal" ? [r.payload] : [])),
-      localClock(athlete.timezone).date,
-      old,
-    );
+    if (entry.kind === "stamp" || entry.kind === "trail" || entry.kind === "motivation")
+      await validateTrailWrite(
+        tx,
+        athleteId,
+        athlete.timezone,
+        localClock(athlete.timezone).date,
+        entry,
+        settings,
+        old,
+      );
+    else
+      validateLink(
+        entry,
+        settings.flatMap((r) => (r.payload.kind === "goal" ? [r.payload] : [])),
+        localClock(athlete.timezone).date,
+        old,
+      );
     const result = { itemKey, version: expectedVersion + 1 };
     await tx
       .insert(records)

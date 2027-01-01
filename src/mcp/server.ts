@@ -1,5 +1,9 @@
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { z, ZodError } from "zod";
+import { everyday, type Context } from "@/domain/everyday-service";
+import type {Journal} from "@/domain/journal";
+import { print } from "./print";
+import type { CoachOperation } from "@/domain/contracts";
 import { executeOperation } from "@/domain/service";
 import { DomainError } from "@/domain/invariants";
 import { decisionTraceSchema, isoDate, operationSchema, uuid } from "@/domain/contracts";
@@ -34,6 +38,80 @@ function failed(error:unknown){
 }
 async function call(input:unknown){try{return result(await executeOperation(input),["listAthletes","getAthleteContext"].includes((input as {operation:string}).operation))}catch(error){return failed(error)}}
 
+// Hosts with cached tool lists can revisit artwork on the existing date read.
+// Keep the complete index and descriptions, but send full editable designs only
+// for that day or a held stamp. Never include pictures from a hidden collection.
+async function readDay(args: { athleteId: string; date: string }) {
+  try {
+    const data = (await executeOperation({ operation: "getToday", ...args })) as {
+      journal: Journal;
+      everyday: Context;
+    };
+    const { journal, everyday } = data;
+    if (!journal.stamps?.length) return result(data);
+    const day = journal.stamps.filter((s) => s.date === args.date);
+    const full = new Set([...day.map((s) => s.id), ...(everyday.book?.held ?? [])]);
+    const rows = everyday.rows.filter(({ payload: p }) => p.kind !== "stamp" || full.has(p.id));
+    const stamps = journal.stamps.map(({ art, ...s }) => ({
+      ...s,
+      art: { alt: art.alt, caption: art.caption },
+    }));
+    const response = result({ ...data, everyday: { ...everyday, rows }, journal: { ...journal, stamps } });
+    const pictures = [];
+    for (const s of day.slice(0, 3)) {
+      try {
+        pictures.push(await print(s.art));
+      } catch {
+        break;
+      } // Description and saved state remain available.
+    }
+    return { ...response, content: [...response.content, ...pictures] };
+  } catch (error) {
+    return failed(error);
+  }
+}
+
+// A write receipt stays authoritative even if the host cannot render pictures.
+// Resolve a fresh row so a replay after withdrawal or hiding cannot reprint it.
+async function stampResult(athleteId: string, stampId: string, receipt?: unknown) {
+  try {
+    const ctx = await everyday(athleteId);
+    const date = ctx.book?.earned.find((s) => s.id === stampId)?.date;
+    const row = ctx.rows.find((r) => r.itemKey === "stamp:" + stampId);
+    if (!date || row?.payload.kind !== "stamp")
+      throw new DomainError("NOT_FOUND", "No visible stamp for this athlete");
+    const stamp = row.payload;
+    const response = result({
+      ...(receipt as object),
+      stamp: {
+        id: stamp.id,
+        title: stamp.title,
+        series: stamp.series,
+        inscription: stamp.inscription,
+        description: stamp.art.alt,
+        date,
+        version: row.version,
+      },
+    });
+    try {
+      return { ...response, content: [...response.content, await print(stamp.art)] };
+    } catch {
+      return response;
+    }
+  } catch (error) {
+    return receipt ? result(receipt) : failed(error);
+  }
+}
+async function write(op: CoachOperation) {
+  if (op.operation !== "saveEveryday" || op.entry.kind !== "stamp" || op.entry.retired) return call(op);
+  try {
+    const receipt = await executeOperation(op);
+    return stampResult(op.athleteId, op.entry.id, receipt);
+  } catch (error) {
+    return failed(error);
+  }
+}
+
 export function createCoachMcpHandler(){
  return createMcpHandler(()=>{
   const server=new McpServer({name:COACH_MCP_SERVER_NAME,version:COACH_MCP_SERVER_VERSION,description:"Private persistent personal training coach backed by the Coach athlete ledger."},{instructions:COACH_SERVER_INSTRUCTIONS});
@@ -44,7 +122,8 @@ export function createCoachMcpHandler(){
   server.registerTool("coach_get_athlete_context",{description:"Read durable context for one explicit athlete: persona, priorities, preferences, goals, events, locations/equipment and tracked metrics.",inputSchema:z.object({athleteId:uuid}),annotations:{title:"Read athlete context",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async({athleteId})=>call({operation:"getAthleteContext",athleteId}));
   server.registerTool("coach_get_planning_context",{description:"Read the compact context needed to plan an explicit athlete's week, including foundation, weekly constraints, recent actuals, metrics, prior review and active observations.",inputSchema:z.object({athleteId:uuid,weekStart:isoDate}),annotations:{title:"Read planning context",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>call({operation:"getPlanningContext",...args}));
   server.registerTool("coach_get_plan",{description:"Read one athlete-scoped plan and its version history/workouts. Supply planId when known or weekStart to locate a week.",inputSchema:z.object({athleteId:uuid,planId:uuid.optional(),weekStart:isoDate.optional()}),annotations:{title:"Read Coach plan",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>call({operation:"getPlan",...args}));
-  server.registerTool("coach_get_today",{description:"Read all sessions for one explicit athlete and date, with workout state. Locked sessions appear first. Drafts are proposals and require plan acceptance before training.",inputSchema:z.object({athleteId:uuid,date:isoDate}),annotations:{title:"Read today's Coach session",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>call({operation:"getToday",...args}));
+  server.registerTool("coach_get_stamp",{description:"Show one earned stamp and its illustration from the selected athlete’s current book. Use an id returned by coach_get_today.",inputSchema:z.object({athleteId:uuid,stampId:uuid}),annotations:{title:"Show a Coach stamp",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async({athleteId,stampId})=>stampResult(athleteId,stampId));
+  server.registerTool("coach_get_today",{description:"Read the stamp book, trails and all sessions for one explicit athlete and date, with workout state. Locked sessions appear first. Drafts are proposals and require plan acceptance before training.",inputSchema:z.object({athleteId:uuid,date:isoDate}),annotations:{title:"Read today's Coach session",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>readDay(args));
   server.registerTool("coach_get_exercise_history",{description:"Read actual historical sets for an exercise within one explicit athlete scope. History is based on actuals, not prescriptions.",inputSchema:z.object({athleteId:uuid,exerciseName:z.string().min(1).max(120)}),annotations:{title:"Read exercise history",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>call({operation:"getExerciseHistory",...args}));
   server.registerTool("coach_get_progress",{description:"Read factual planned-versus-actual, modality history, metrics, goals/events, reviews and observations for one athlete and period.",inputSchema:z.object({athleteId:uuid,periodStart:isoDate,periodEnd:isoDate}),annotations:{title:"Read Coach progress",readOnlyHint:true,openWorldHint:false,destructiveHint:false}},async(args)=>call({operation:"getProgress",...args}));
   server.registerTool("coach_record_decision_trace",{description:"Append one concise athlete-scoped diagnostic trace after a material coaching decision and after resulting object IDs/versions are known. Record user intent, evidence actually used, decision, concise rationale, uncertainty/assumptions and output refs. Never include hidden chain-of-thought or raw transcripts. Supply model metadata only when the host explicitly exposes it.",inputSchema:decisionTraceToolSchema,annotations:{title:"Record Coach decision trace",readOnlyHint:false,destructiveHint:false,idempotentHint:true,openWorldHint:false}},async(args)=>call({
@@ -52,7 +131,7 @@ export function createCoachMcpHandler(){
    ...args,
    trace:{...args.trace,runtimeMetadata:{...args.trace.runtimeMetadata,mcpServerVersion:COACH_MCP_SERVER_VERSION}},
   }));
-  server.registerTool("coach_write",{description:"Use saveEveryday for agreed goals, diary days, strategies, favourites and dismissals. Perform one validated Coach write operation using the existing athlete-scoped domain contract. Always use the explicit active athleteId for athlete-specific writes. Preserve expectedVersion values from the latest read. Every write requires an idempotencyKey; reuse a key only for an exact retry, otherwise generate a new key. Lock/adapt operations must only follow explicit athlete acceptance. Use coach_record_decision_trace for material decision traces.",inputSchema:writeOperationSchema,annotations:{title:"Update Coach state",readOnlyHint:false,destructiveHint:true,idempotentHint:true,openWorldHint:false}},async(op)=>call(op));
+  server.registerTool("coach_write",{description:"Use saveEveryday to create and revise personal trails, illustrated stamps, motivation preferences, agreed goals, diary days, strategies, favourites and dismissals. Perform one validated Coach write operation using the existing athlete-scoped domain contract. Always use the explicit active athleteId for athlete-specific writes. Preserve expectedVersion values from the latest read. Every write requires an idempotencyKey; reuse a key only for an exact retry, otherwise generate a new key. Lock/adapt operations must only follow explicit athlete acceptance. Use coach_record_decision_trace for material decision traces.",inputSchema:writeOperationSchema,annotations:{title:"Update Coach state",readOnlyHint:false,destructiveHint:true,idempotentHint:true,openWorldHint:false}},async(op)=>write(op));
   return server;
  });
 }

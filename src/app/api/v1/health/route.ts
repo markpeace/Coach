@@ -14,6 +14,7 @@ export async function GET() {
       status: "ok",
       version: COACH_MCP_SERVER_VERSION,
       journal: true,
+      trails: true,
       environment: COACH_RUNTIME_ENVIRONMENT,
       coaching: COACH_BEHAVIOURAL_CONTRACT_REVISION,
       mcp: COACH_MCP_SERVER_VERSION,

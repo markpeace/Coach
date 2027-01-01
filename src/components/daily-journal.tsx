@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -23,14 +23,13 @@ import {
   Utensils,
   GlassWater,
   Trash2,
-  PartyPopper,
   type LucideIcon,
 } from "lucide-react";
 import type { PlanSession } from "@/domain/contracts";
 import type { Context } from "@/domain/everyday-service";
 import { active, group, key, offset, weekOf, type Entry, type Of } from "@/domain/everyday";
 import type { Journal } from "@/domain/journal";
-import { activities, catalogue } from "@/domain/stamps";
+import { activities } from "@/domain/stamps";
 import type { Athlete } from "./app-shell";
 import { StampBook, Sheet, dayLabel } from "./stamp-book";
 import { Landscape } from "./landscape";
@@ -400,13 +399,7 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
   const [busy, lock] = useState(false);
   const [warning, warn] = useState("");
   const [notice, notify] = useState("");
-  const [celebrate, celebration] = useState(false);
   const pending = useRef<{ body: string; id: string } | null>(null);
-  useEffect(() => {
-    if (!celebrate) return;
-    const handle = setTimeout(() => celebration(false), 4800);
-    return () => clearTimeout(handle);
-  }, [celebrate]);
   if (!athlete)
     return (
       <section className="hero onboarding">
@@ -459,7 +452,6 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
     lock(true);
     warn("");
     notify("");
-    celebration(false);
     try {
       await call({
         operation: "saveEveryday",
@@ -473,27 +465,13 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
       edit(null);
       const updated = await refresh();
       if (!updated) return;
-      const added =
-        entry.kind === "moment" &&
-        !entry.retired &&
-        updated.journal.stamps?.find(
-          (a) =>
-            !journal.stamps?.some(
-              (old) =>
-                old.id === a.id && (a.id !== "rhythm" || old.date.slice(0, 7) === a.date.slice(0, 7)),
-            ),
-        );
-      if (added) {
-        notify("New stamp · " + catalogue[added.id][0]);
-        celebration(true);
-      } else
-        notify(
-          entry.kind === "recognition"
-            ? "Preference saved"
-            : entry.kind === "moment" && entry.retired
-              ? "Entry removed"
-              : "Entry saved",
-        );
+      notify(
+        entry.kind === "recognition"
+          ? "Preference saved"
+          : entry.kind === "moment" && entry.retired
+            ? "Entry removed"
+            : "Entry saved",
+      );
     } catch (e) {
       warn((e as Error).message);
     } finally {
@@ -503,9 +481,8 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
   const status = (
     <>
       {notice && (
-        <div className={"log-notice" + (celebrate ? " sparkle" : "")} role="status">
-          {celebrate ? <PartyPopper size={20} /> : <Check size={17} />} {notice}
-          {celebrate && <Link href="/stamps">View book</Link>}
+        <div className="log-notice" role="status">
+          <Check size={17} /> {notice}
         </div>
       )}
       {!editing && warning && (
@@ -518,12 +495,20 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
       )}
     </>
   );
+  const preferences = ctx.rows.find((r) => r.payload.kind === "motivation")?.payload;
+  const album = {
+    stamps: journal.stamps,
+    trails: journal.trails,
+    held: Boolean(ctx.book?.held.length),
+    style: preferences?.kind === "motivation" ? preferences.style : ("mixed" as const),
+  };
   if (book)
     return (
       <>
         {status}
         <StampBook
-          stamps={journal.stamps}
+          key={athlete.id}
+          {...album}
           toggle={(enabled) => void save({ kind: "recognition", enabled })}
           busy={busy}
         />
@@ -637,7 +622,7 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
             {!!onDay.length && (
               <Link href="/stamps" className="stamp-line">
                 <Sparkles size={18} />
-                <div className="grow">Collected · {onDay.map((a) => catalogue[a.id][0]).join(", ")}</div>
+                <div className="grow">Collected · {onDay.map((a) => a.title).join(", ")}</div>
                 <ArrowRight size={17} />
               </Link>
             )}
@@ -699,7 +684,7 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
           />
         </div>
         <aside className="day-stack">
-          <StampBook compact stamps={journal.stamps} />
+          <StampBook key={athlete.id} compact {...album} />
           {journal.notes.length > 0 ? (
             <WeekNotes notes={journal.notes} selected={date} />
           ) : (
