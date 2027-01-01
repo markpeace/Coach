@@ -7,7 +7,7 @@ import {
   nonce,
   origin,
   production,
-  showTicket,
+  ticketDetails,
 } from "@/integrations/trainerday-oauth";
 import { DomainError } from "@/domain/invariants";
 
@@ -60,10 +60,12 @@ export async function GET(r: NextRequest, ctx: Context) {
   try {
     if (step === "connect") {
       const value = q.get("ticket") ?? "";
-      const name = await showTicket(value);
+      const { name, rides } = await ticketDetails(value);
       return page(
-        "Connect " + name + "?",
-        "Coach will check your TrainerDay profile and FTP, read the calendar and send rides you approve. Activity imports are off.",
+        (rides ? "Read completed rides for " : "Connect ") + name + "?",
+        rides
+          ? "Keep your existing calendar access and let Coach retrieve rides recorded in TrainerDay from now on. Coach stores ride summaries for your training record and shares summary measures with Coach chat. No routes or activity files. Pause at any time in Profile."
+          : "Coach will check your TrainerDay profile and FTP, read the calendar and send rides you approve. Activity imports are off.",
         { step: "start", value, label: "Continue to TrainerDay" },
       );
     }
@@ -76,7 +78,7 @@ export async function GET(r: NextRequest, ctx: Context) {
           p.username +
           " in TrainerDay. " +
           (p.ftp ? "TrainerDay FTP is " + p.ftp + " W." : "No FTP was returned.") +
-          " Connecting sends no workouts.",
+          (p.rides ? " Enable automatic ride summaries for this account." : " Connecting sends no workouts."),
         { step: "confirm", value: p.next, label: "Confirm connection" },
       );
     }
@@ -107,7 +109,7 @@ export async function POST(r: NextRequest, ctx: Context) {
       const name = await activate(value, r.cookies.get(cookie)?.value ?? "");
       const response = page(
         "Connected",
-        name + " can now preview rides in Coach and send them to TrainerDay. You can close this tab.",
+        name + " is connected. Review your permissions and ride results in Coach. You can close this tab.",
       );
       response.cookies.set(cookie, "", {
         httpOnly: true,

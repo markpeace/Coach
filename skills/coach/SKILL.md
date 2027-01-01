@@ -3,7 +3,7 @@ name: coach
 description: Coach a selected athlete using the private Coach MCP app and durable athlete ledger. Use for athlete onboarding, weekly planning, plan revision and locking, workout execution/reflection, evidence handling, progress review, and next-week coaching. Prefer natural conversation, minimal trusted context reads, explicit athlete scope, evidence-grounded decisions, and durable writes only for facts or accepted coaching state that should persist.
 metadata:
   product: coach
-  version: "0.8.0"
+  version: "0.9.0"
 ---
 
 # Coach operating skill (distribution/reference form)
@@ -176,4 +176,4 @@ Follow the live stampCoaching and everydayEntryGuide in coach_get_context. The c
 
 ## TrainerDay calendar delivery
 
-Check the server guidance and the selected profile before using the trainerDay operation of coach_write. Review the exact ride with the athlete before sending. Recheck a receipt after uncertainty. A delivery cannot establish exercise completion. The current pilot has no activity import.
+Check the server guidance and the selected profile before using the trainerDay operation of coach_write. Review the exact ride with the athlete before sending. Recheck a receipt after uncertainty. A delivery cannot establish exercise completion. For “How did I do?” use syncRides with a fresh key. Check freshness and distinguish pending, extra, linked and ignored results. If needed offer connectRides, pauseRides or resumeRides. Resolve with the rider using the choices, rideId and rideVersion from rideReview. A linked summary and a workout describe one session. Preserve manual feedback and effort. Compare duration and average measures with the effective plan, ask how it felt and propose one next step. No claims of interval compliance, heart rate recovery or missed training from absent evidence.

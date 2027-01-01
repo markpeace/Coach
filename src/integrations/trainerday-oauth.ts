@@ -3,7 +3,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, hkdfSync } f
 import { and, eq, gt, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db/client";
-import { athletes, tdAuth, tdLinks } from "@/db/schema";
+import { athletes, tdAuth, tdLinks, tdSync } from "@/db/schema";
 import { DomainError } from "@/domain/invariants";
 import { env } from "@/env";
 
@@ -39,7 +39,7 @@ function key() {
   return Buffer.from(hkdfSync("sha256", env().SESSION_SECRET, origin(), "trainerday-grants-v1", 32));
 }
 type Grant = { access: string; refresh: string; expires: number };
-type Identity = { account: string; username: string; ftp: number | null };
+type Identity = { userId: string; account: string; username: string; ftp: number | null };
 type Pair = { grant: Grant; identity: Identity };
 function seal(data: Pair, aad: string) {
   const iv = randomBytes(12),
@@ -79,7 +79,7 @@ function form(path: string, fields: Record<string, string>) {
     }),
   });
 }
-async function token(fields: Record<string, string>): Promise<Grant> {
+async function token(fields: Record<string, string>, rides = false): Promise<Grant> {
   const res = await form("/oauth/token", fields);
   if (!res.ok) fail("TrainerDay declined authorisation. Reconnect from Coach.");
   const t = z
@@ -90,8 +90,11 @@ async function token(fields: Record<string, string>): Promise<Grant> {
       scope: z.string().optional(),
     })
     .parse(await res.json());
-  if (t.scope && !scopes.every((s) => t.scope!.split(/[ ,]+/).includes(s)))
-    fail("TrainerDay calendar permission was incomplete");
+  if (
+    t.scope &&
+    !(rides ? [...scopes, "activities:read"] : scopes).every((s) => t.scope!.split(/[ ,]+/).includes(s))
+  )
+    fail("TrainerDay permission was incomplete");
   return {
     access: t.access_token,
     refresh: t.refresh_token ?? fields.refresh_token ?? "",
@@ -111,17 +114,19 @@ async function identity(access: string): Promise<Identity> {
     })
     .parse(await res.json());
   return {
+    userId: String(p.userId),
     account: digest(JSON.stringify([String(p.userId), String(p.athleteId ?? "")])),
     username: p.username || "TrainerDay rider " + String(p.userId).slice(-4),
     ftp: p.ftp && p.ftp > 0 ? p.ftp : null,
   };
 }
 const expiry = () => new Date(Date.now() + 10 * 60000);
-export async function ticket(athleteId: string) {
+export async function ticket(athleteId: string, upgradeRevision: string | null = null) {
   const ticket = nonce();
   await db().delete(tdAuth).where(lt(tdAuth.expiresAt, new Date()));
   const v = {
     athleteId,
+    upgradeRevision,
     phase: "ticket",
     challenge: digest(ticket),
     expiresAt: expiry(),
@@ -148,10 +153,13 @@ function match(challenge: string, phase: string, browser?: string) {
     browser ? eq(tdAuth.browserHash, digest(browser)) : undefined,
   );
 }
-export async function showTicket(value: string) {
+export async function ticketDetails(value: string) {
   const [row] = await db().select().from(tdAuth).where(match(value, "ticket"));
   if (!row) fail("This link has expired. Start again from Coach.");
-  return athleteName(row.athleteId);
+  return { name: await athleteName(row.athleteId), rides: !!row.upgradeRevision };
+}
+export async function showTicket(value: string) {
+  return (await ticketDetails(value)).name;
 }
 export async function begin(value: string, browser: string) {
   const state = nonce();
@@ -166,7 +174,7 @@ export async function begin(value: string, browser: string) {
     client_id: process.env.TRAINERDAY_CLIENT_ID!,
     redirect_uri: callback(),
     response_type: "code",
-    scope: scopes.join(" "),
+    scope: (row.upgradeRevision ? [...scopes, "activities:read"] : scopes).join(" "),
     state,
   }).toString();
   return url;
@@ -180,8 +188,23 @@ export async function exchange(state: string, browser: string, code: string) {
     .returning();
   if (!row || !code) fail("Approval was cancelled or expired. Reopen Coach to try again.");
   const name = await athleteName(row.athleteId);
-  const grant = await token({ grant_type: "authorization_code", code, redirect_uri: callback() });
+  const grant = await token(
+    { grant_type: "authorization_code", code, redirect_uri: callback() },
+    !!row.upgradeRevision,
+  );
   const profile = await identity(grant.access);
+  if (row.upgradeRevision) {
+    const link = await linkFor(row.athleteId);
+    if (link?.revision !== row.upgradeRevision || link.account !== profile.account)
+      fail("Select the same TrainerDay account to enable ride results.");
+    const day = new Date().toISOString().slice(0, 10);
+    const probe = await provider(
+      "/api/v2/activities?page=1&pageSize=1&startDate=" + day + "&endDate=" + day,
+      { headers: bearer(grant.access) },
+    );
+    if (!probe.ok || !Array.isArray((await probe.json()).data))
+      fail("Could not verify activity access. Check TrainerDay permissions.");
+  }
   const [saved] = await db()
     .update(tdAuth)
     .set({
@@ -191,7 +214,7 @@ export async function exchange(state: string, browser: string, code: string) {
     .where(match(next, "pair", browser))
     .returning({ id: tdAuth.athleteId });
   if (!saved) fail("Connection expired. Reopen Coach to try again.");
-  return { name, username: profile.username, ftp: profile.ftp, next };
+  return { name, username: profile.username, ftp: profile.ftp, next, rides: !!row.upgradeRevision };
 }
 export async function activate(value: string, browser: string) {
   return db().transaction(async (tx) => {
@@ -208,6 +231,29 @@ export async function activate(value: string, browser: string) {
       .for("update");
     if (!active) fail("Choose an active Coach profile");
     const account = pair.identity.account;
+    if (row.upgradeRevision) {
+      const revision = crypto.randomUUID();
+      const [upgraded] = await tx
+        .update(tdLinks)
+        .set({ revision, grantBox: seal(pair, "grant:" + row.athleteId + ":" + account) })
+        .where(
+          and(
+            eq(tdLinks.athleteId, row.athleteId),
+            eq(tdLinks.revision, row.upgradeRevision),
+            eq(tdLinks.account, account),
+          ),
+        )
+        .returning({ id: tdLinks.athleteId });
+      if (!upgraded) fail("The paired account changed. Start again.");
+      await tx
+        .insert(tdSync)
+        .values({ athleteId: row.athleteId, revision })
+        .onConflictDoUpdate({
+          target: tdSync.athleteId,
+          set: { revision, active: true, lease: null, issue: null, attemptedAt: null },
+        });
+      return active.name;
+    }
     const [saved] = await tx
       .insert(tdLinks)
       .values({

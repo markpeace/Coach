@@ -6,7 +6,7 @@ Each athlete has a distinct identity, goals, training priorities, metrics, locat
 
 ## Current position
 
-Coach 0.8.0 adds [TrainerDay calendar delivery](docs/architecture/trainerday-preview.md) for an explicitly linked rider. The existing MCP and the web profile share this workflow. Automatic activity return remains deferred.
+Coach 0.9.0 adds [completed TrainerDay rides](docs/architecture/trainerday-preview.md) to the existing calendar connection. Enable ride summaries on the paired profile. Save a ride in TrainerDay and ask Coach “How did I do?” in chat. Review uncertain matches under Profile. Production also checks daily.
 
 **Real-athlete validation**. [Today and quick logging](docs/product/daily-journal.md) share one athlete history with the conversational coach. [Personal stamp trails](docs/product/personal-trails.md) let Coach invent the next clue, draw a keepsake and revisit its story entirely in chat.
 

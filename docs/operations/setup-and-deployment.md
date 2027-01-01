@@ -46,7 +46,7 @@ Apply additive repository migrations to the corresponding environment database b
 
 After deployment:
 
-1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.8.0`, the correct environment, `coaching: coach-connected-v1`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0005_trainerday.sql`. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
+1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.9.0`, the correct environment, `coaching: coach-connected-v2`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0006_trainerday_rides.sql`. Check `rideRetrieval` on both and `dailyRideCheckConfigured` in Production only. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
 2. `/today` redirects to `/login` without a household session.
 3. Valid household login sets an httpOnly cookie and reaches the app.
 4. Invalid bearer authentication returns 401 from `/api/v1/action`.

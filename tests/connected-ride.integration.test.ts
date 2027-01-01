@@ -175,6 +175,9 @@ it.each(["production", "preview"])(
       : "https://coach-git-preview-coach-mvp-owner-mark-peaces-projects-a5248ac1.vercel.app";
     const ref = prod ? "main" : "preview/coach-mvp-owner";
     const otherEnv = prod ? "preview" : "production";
+    const activities: Record<string, unknown>[] = [];
+    let activityFailure = false,
+      failPage = false;
     const events: Array<{ date: string; workoutBlocks: { segments: { notes: unknown[] }[] }[] }> = [];
     try {
       for (const [k, v] of Object.entries({
@@ -205,6 +208,17 @@ it.each(["production", "preview"])(
           }
           if (url.pathname === "/api/v1/athlete")
             return Response.json({ userId: account, athleteId: 23, username: "Test cycle", ftp });
+          if (url.pathname === "/api/v2/activities") {
+            expect(init.method ?? "GET").toBe("GET");
+            if (activityFailure) return new Response(null, { status: 429 });
+            const index = Number(url.searchParams.get("page")) - 1;
+            if (failPage && index === 1) return new Response(null, { status: 503 });
+            return Response.json({
+              data: activities.slice(index, index + 1),
+              pages: activities.length,
+              count: activities.length,
+            });
+          }
           if (url.pathname === "/api/v2/calendar")
             return Response.json(events.filter((e) => e.date === url.searchParams.get("startDate")));
           if (url.pathname === "/api/v2/calendar/events" && init.method === "POST") {
@@ -331,6 +345,145 @@ it.each(["production", "preview"])(
         version: 2,
       });
       expect(sends).toBe(2);
+      expect((await td("rideReview")).rideSync.enabled).toBe(false);
+      const upgrade = async () => {
+        const link = await td("connectRides");
+        const u = await begin(new URL(link.connectUrl).searchParams.get("ticket")!, browser);
+        expect(u.searchParams.get("scope")).toBe("athlete:read calendar:read calendar:write activities:read");
+        return exchange(u.searchParams.get("state")!, browser, "code");
+      };
+      account++;
+      await expect(upgrade()).rejects.toThrow();
+      account--;
+      expect((await td("status")).ready).toBe(true);
+      const approved = await upgrade();
+      await activate(approved.next, browser);
+      expect((await td("status")).rideSync.active).toBe(true);
+      await expect(td("disconnect", { confirm: status.disconnectCode })).rejects.toThrow();
+      status.disconnectCode = (await td("status")).disconnectCode;
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-01-08T15:00:00Z"));
+      await pg.query("UPDATE trainerday_sync SET since='2099-01-01' where athlete_id=$1", [athleteId]);
+      let ticks = 0;
+      async function pull() {
+        vi.setSystemTime(new Date(Date.parse("2099-01-08T15:00:00Z") + ++ticks * 250000));
+        return td("syncRides");
+      }
+      expect((await pull()).results).toEqual([]);
+      const record = {
+        id: crypto.randomUUID(),
+        userId: account,
+        name: s.title,
+        sportType: "VirtualRide",
+        durationMinutes: 22,
+        averageWatts: 161,
+        averageBpm: 0,
+        startDateUTC: "2099-01-08T09:30:00Z",
+        averageRpm: 87,
+        coordinates: "private-route",
+        rpe: 7,
+      };
+      activities.push(record);
+      const initial = await pull();
+      expect(initial.refresh).toBe("checked");
+      expect(initial.results).toHaveLength(1);
+      expect(initial.results[0]).toMatchObject({
+        decision: "linked",
+        date: s.date,
+        summary: { averageHeartRate: null, averageCadence: 87, averagePower: 161 },
+        comparison: { plannedMinutes: 30, deltaMinutes: -8 },
+      });
+      expect(JSON.stringify(initial)).not.toContain(record.id);
+      expect(JSON.stringify(initial)).not.toContain("private-route");
+      expect((await pull()).results).toEqual(initial.results);
+      const today = () => client("coach_get_today", { athleteId, date: s.date });
+      expect((await today()).workout.status).toBe("partial");
+      expect((await today()).journal.stamps ?? []).toEqual([]);
+      expect((await client("coach_get_today", { athleteId: other, date: s.date })).rideResults).toEqual([]);
+      record.durationMinutes = 31;
+      record.averageBpm = 135;
+      const edited = (await pull()).results[0];
+      expect(edited.workoutId).toBe(initial.results[0].workoutId);
+      expect((await today()).workout.status).toBe("completed");
+      expect((await today()).rideResults[0].summary.averageHeartRate).toBe(135);
+      const progress = await client("coach_get_progress", {
+        athleteId,
+        periodStart: "2099-01-05",
+        periodEnd: "2099-01-11",
+      });
+      expect(progress.rideResults).toHaveLength(1);
+      expect(progress.modality.find((m: { kind: string }) => m.kind === "cycle").workouts).toHaveLength(1);
+      const second = {
+        ...record,
+        id: crypto.randomUUID(),
+        name: "private workout name",
+        userId: account + 1,
+        startDateUTC: "2099-01-07T08:00:00Z",
+      };
+      activities.push(second);
+      expect((await pull()).refresh).toBe("failed");
+      second.userId = account;
+      failPage = true;
+      const incomplete = await pull();
+      expect(incomplete.results).toHaveLength(1);
+      expect(incomplete.refresh).toBe("failed");
+      failPage = false;
+      const delayed = await pull();
+      expect(delayed.results).toHaveLength(2);
+      expect(JSON.stringify(delayed)).not.toContain(second.name);
+      const item = delayed.results[0];
+      expect(item.decision).toBe("review");
+      const decide = (row: typeof item, decision: string, extra = {}) =>
+        td("resolveRide", { rideId: row.rideId, rideVersion: row.rideVersion, decision, ...extra });
+      await expect(decide(item, "link", { target: pt })).rejects.toThrow();
+      const extra = (await decide(item, "unplanned")).results[0];
+      await expect(decide(item, "unplanned")).rejects.toThrow();
+      expect((await client("coach_get_today", { athleteId, date: extra.date })).rideResults[0].decision).toBe(
+        "unplanned",
+      );
+      const reopened = (await decide(extra, "reopen")).results[0];
+      await decide(reopened, "ignore");
+      expect((await pull()).results.find((r: typeof item) => r.rideId === item.rideId).decision).toBe(
+        "ignored",
+      );
+      const correction = (await decide(edited, "reopen")).results[0];
+      expect((await today()).workout).toBeNull();
+      const manual = await write({
+        operation: "startWorkout",
+        athleteId,
+        planId,
+        sessionKey: rideKey,
+        expectedPlanVersion: 2,
+      });
+      await write({
+        operation: "completeWorkout",
+        athleteId,
+        workoutId: manual.id,
+        expectedVersion: manual.version,
+        outcome: "completed",
+        feedback: { difficulty: "hard", note: "Kept my own notes" },
+      });
+      await decide(correction, "link", { target: pt });
+      record.averageBpm = 130;
+      await pull();
+      expect((await today()).workout.feedback.note).toBe("Kept my own notes");
+      expect((await today()).rideResults[0].session.manual).toBe(true);
+      const { GET } = await import("@/app/api/cron/trainerday/route");
+      vi.stubEnv("CRON_SECRET", "e".repeat(30));
+      const cron = (key: string) =>
+        GET(new Request(base + "/api/cron/trainerday", { headers: { authorization: "Bearer " + key } }));
+      expect((await cron("no")).status).toBe(401);
+      vi.setSystemTime(new Date(Date.now()+200000));
+      expect((await cron("e".repeat(30))).status).toBe(prod ? 200 : 401);
+      activityFailure = true;
+      const failure = await pull();
+      expect(failure.refresh).toBe("failed");
+      expect(failure.results).toHaveLength(2);
+      expect((await td("pauseRides")).rideSync.active).toBe(false);
+      expect((await pull()).refresh).toBe("unchanged");
+      activityFailure = false;
+      expect((await td("resumeRides")).rideSync.active).toBe(true);
+      vi.useRealTimers();
       for (const [name, wrong, correct] of [
         ["VERCEL_ENV", otherEnv, runtime],
         ["VERCEL_GIT_COMMIT_REF", "feature/sandbox", ref],
@@ -361,6 +514,7 @@ it.each(["production", "preview"])(
       await expect(td("check", { target })).rejects.toThrow();
       expect(sends).toBe(2);
     } finally {
+      vi.useRealTimers();
       vi.unstubAllGlobals();
       vi.unstubAllEnvs();
     }

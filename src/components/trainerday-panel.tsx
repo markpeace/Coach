@@ -1,4 +1,5 @@
 "use client";
+import { RideControls, type SyncState } from "./ride-results";
 import { useEffect, useState } from "react";
 import type { AcceptedRide } from "@/domain/cycling";
 import type { CoachOperation } from "@/domain/contracts";
@@ -7,6 +8,7 @@ type Input = Extract<CoachOperation, { operation: "trainerDay" }>;
 type Target = NonNullable<Input["target"]>;
 type Receipt = { status: string; title: string; date: string; issues?: string[]; target: Target };
 type Response = Partial<Receipt> & {
+  rideSync?: SyncState;
   enabled?: boolean;
   connected?: boolean;
   ready?: boolean;
@@ -113,8 +115,10 @@ export function TrainerDayPanel({ athleteId, call, rides }: Props) {
         {link?.ready && !rides
           ? "Open an agreed week to preview and send a structured ride. "
           : "You choose what to send. "}
-        Ride results stay in TrainerDay for now.
       </p>
+      {link?.connected && !rides && link.rideSync && (
+        <RideControls key={athleteId} athleteId={athleteId} initial={link.rideSync} preview={link.environment==="preview"} call={call}/>
+      )}
       <div className="actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {link && !link.connected && (
           <button type="button" className="button" disabled={busy} onClick={() => act("connect")}>

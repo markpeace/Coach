@@ -19,6 +19,8 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   });
   const { data } = await create.json();
   await page.evaluate((id) => localStorage.setItem("coach-athlete", id), data.id);
+  let active = true,
+    decision = "review";
   let posts = 0,
     connected = true;
   const date = "2099-01-08",
@@ -83,6 +85,7 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
         value = {
           enabled: true,
           ready: connected,
+          rideSync: { enabled: true, active },
           connected,
           username: "Example rider",
           profile: "Fixture",
@@ -90,6 +93,32 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
           ftpWatts: 180,
           recent: posts ? [receipt] : [],
           disconnectCode: "stop",
+        };
+        break;
+      case "rideReview":
+      case "syncRides":
+      case "pauseRides":
+      case "resumeRides":
+      case "resolveRide":
+        if (op.action === "pauseRides") active = false;
+        if (op.action === "resumeRides") active = true;
+        if (op.action === "resolveRide") {
+          expect(op.rideVersion).toBe(1);
+          expect(op.decision).toBe("unplanned");
+          decision = "unplanned";
+        }
+        value = {
+          rideSync: { enabled: true, active },
+          results: [
+            {
+              rideId: "ride",
+              rideVersion: 1,
+              date,
+              decision,
+              summary: { durationMinutes: 18, averagePower: 102, averageCadence: 77, averageHeartRate: null },
+              choices: [{ title: "Easy spin", target, date }],
+            },
+          ],
         };
         break;
       case "preview":
@@ -138,6 +167,16 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   const box = page.getByRole("region", { name: "TrainerDay" });
   await expect(box).toContainText("Example rider");
   await expect(box).not.toContainText("10 min test");
+  await expect(box).toContainText("Which ride was this?");
+  await expect(box).toContainText("Heart rate unknown");
+  await box.getByText("Check rides now").click();
+  await box.getByText("Save as extra ride").click();
+  await expect(box.getByRole("heading", { name: "Extra ride" })).toBeVisible();
+  await box.getByText("Pause retrieval").click();
+  await expect(box.getByText("Resume retrieval")).toBeVisible();
+  await box.getByText("Resume retrieval").click();
+  await expect(box.getByText("Pause retrieval")).toBeVisible();
+  expect(posts).toBe(0);
   await expect(box).not.toContainText("Connected training · Preview");
   await page.goto("/plan?weekStart=" + weekStart);
   await box.getByRole("button", { name: /Preview .*Easy spin/ }).click();

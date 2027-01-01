@@ -12,6 +12,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { RideCards } from "./ride-results";
 import { TrainerDayPanel } from "./trainerday-panel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell, type Athlete } from "./app-shell";
@@ -1764,6 +1765,7 @@ function ProgressView({
         </div>
       </section>
       {everyday}
+      <RideCards rows={data?.rideResults}/>
       <div className="stack">
         {latest && (
           <section className="card">

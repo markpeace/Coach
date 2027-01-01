@@ -1,5 +1,5 @@
-export const COACH_MCP_SERVER_VERSION = "0.8.0";
-export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-connected-v1";
+export const COACH_MCP_SERVER_VERSION = "0.9.0";
+export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-connected-v2";
 export const COACH_RUNTIME_ENVIRONMENT = process.env.COACH_RUNTIME_ENV === "production" ? "production" : "preview";
 const environmentName = COACH_RUNTIME_ENVIRONMENT === "production" ? "Production" : "Preview";
 export const COACH_MCP_SERVER_NAME = COACH_RUNTIME_ENVIRONMENT === "production" ? "Coach" : "Coach Preview";
@@ -23,7 +23,11 @@ export const COACH_BEHAVIOURAL_CONTRACT = {
     "Use action connect on request and hand off the single-use link privately. Verify both identities in the browser. Never ask for secrets. For disconnect use the current disconnectCode as confirm after explicit approval.",
     "For structured cycle prescriptions use ride {ftpWatts, groups:[{repeats, steps:[{kind:warmup|effort|recovery|cooldown,name,seconds,startPct,endPct?,rpm?}], cues:[{pass,step,offset,text}]}]}. Count passes and steps from one, offsets in seconds within a step. Match total minutes exactly.",
     "Use action preview with target {type:plan,planId,sessionKey,version} for a structured ride in the current locked plan. Never invent a test session. Review rider, date, FTP, steps and cues before sending. File-only ramps require manual review.",
-    "After explicit approval use action send with identical target and returned confirm. For ambiguous replies use check with the same target. Never duplicate, infer completion, import results or award a stamp on delivery."
+    "After explicit approval use action send with identical target and returned confirm. For ambiguous replies use check with the same target. Never duplicate, infer completion, import results or award a stamp on delivery.",
+    "When asked how a ride went, use trainerDay action syncRides immediately with a fresh key. Do not wait for the daily check. Optional calendarDate filters results. If rideSync.enabled is false, offer connectRides for the same linked rider and open its one-use URL privately. Respect pauseRides. Only resumeRides on request. rideReview reads saved results without fetching.",
+    "Check lastSuccess, issue, checking and active before interpreting freshness. Missing, delayed or failed sync is never evidence of a missed workout. Only TrainerDay-native rides qualify. Link results already attached to a workout once by workoutId. Never log a second workout or diary moment. Ignore set-aside results.",
+    "For review items give the date and duration, ask which ride it was and offer the returned choices, extra ride or set aside. With explicit approval use action resolveRide with rideId, rideVersion and decision link (include exact target), unplanned, ignore or reopen. Reopen first to correct an association. Preserve manual notes and RPE.",
+    "Use one useful observation about actual duration and available averages against the effective planned averages. Clearly label targets as estimates. No conclusions about individual intervals, heart-rate recovery, pauses or sensor quality from averages. Ask how it felt and suggest one implication for the next ride. Never silently change FTP, stamps or plans."
   ],
   product: {
     name: "Coach",

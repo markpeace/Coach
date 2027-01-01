@@ -1,4 +1,7 @@
 import "server-only";
+import { tdSync } from "@/db/schema";
+import { enabled, production } from "@/integrations/trainerday-oauth";
+import { resultsFor } from "@/integrations/trainerday-ledger";
 import { trainerDay } from "@/integrations/trainerday-service";
 import {journal} from "./journal";
 import {brief,everyday,writeEveryday} from "./everyday-service";
@@ -216,9 +219,11 @@ export async function executeOperation(input: unknown): Promise<Result> {
         .orderBy(desc(sql`${plans.status} = 'locked'`), desc(plans.weekStart));
       const parsed = weekPlans.map(row=>({plan:row.plan, payload:planPayloadSchema.parse(row.payload)}));
       const matchingPlans = parsed.filter(row=>row.payload.sessions.some(s=>s.date===op.date));
+      const checkRides=enabled() && production() && !!(await db().select({active:tdSync.active}).from(tdSync).where(eq(tdSync.athleteId,op.athleteId)))[0]?.active;
+      const rideResults=await resultsFor(op.athleteId,op.date,op.date);
       const journalData=await journal(dayInfo,parsed.flatMap(p=>p.payload.sessions.map(s=>({date:s.date,title:s.title,draft:p.plan.status==="draft"}))));
       if (!matchingPlans.length) {
-        return { journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
+        return { checkRides, rideResults, journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
       }
 
       const dayWorkouts = await db().select().from(workouts).where(and(
@@ -234,7 +239,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
           adapted: plan.baselineVersion !== null && plan.version !== plan.baselineVersion,
         })));
       // Keep the single-session fields for existing web and conversational clients.
-      return { journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
+      return { checkRides, rideResults, journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
     }
     case "createExercise": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
@@ -341,6 +346,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
       }));
       return {
         everyday:brief(await everyday(op.athleteId,op.periodStart)),
+        rideResults: await resultsFor(op.athleteId,op.periodStart,op.periodEnd),
         schemaVersion: "1.1",
         athleteId: op.athleteId,
         period: { start: op.periodStart, end: op.periodEnd },

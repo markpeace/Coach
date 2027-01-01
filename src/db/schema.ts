@@ -188,6 +188,7 @@ export const everydayRecords = pgTable("everyday_records", {
 },t=>[primaryKey({columns:[t.athleteId,t.itemKey,t.version]}),index("everyday_period").on(t.athleteId,t.onDate)]);
 
 export const tdAuth = pgTable("trainerday_auth", {
+  upgradeRevision: uuid("upgrade_revision"),
   athleteId: uuid("athlete_id").primaryKey().references(() => athletes.id, {onDelete: "cascade"}),
   challenge: text("challenge").notNull().unique(),
   phase: text("phase").notNull(),
@@ -217,3 +218,31 @@ export const tdDeliveries = pgTable("trainerday_deliveries", {
   createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
   checkedAt: timestamp("checked_at",{withTimezone:true}),
 },t=>[primaryKey({columns:[t.athleteId,t.account,t.sessionRef]}), uniqueIndex("trainerday_event_unique").on(t.account,t.eventId)]);
+
+export const tdSync = pgTable("trainerday_sync", {
+  athleteId: uuid("athlete_id").primaryKey().references(() => tdLinks.athleteId, {onDelete:"cascade"}),
+  revision: uuid("revision").notNull(),
+  active: boolean("active").notNull().default(true),
+  since: timestamp("since",{withTimezone:true}).notNull().defaultNow(),
+  checkedAt: timestamp("checked_at",{withTimezone:true}),
+  attemptedAt: timestamp("attempted_at",{withTimezone:true}),
+  lease: uuid("lease"),
+  issue: text("issue"),
+});
+export type RideResult = {
+  durationMinutes:number; averagePower:number|null; averageCadence:number|null;
+  averageHeartRate:number|null; maximumHeartRate:number|null; distanceKm:number|null; reportedRpe:number|null;
+};
+export const tdRides = pgTable("trainerday_rides", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  athleteId: uuid("athlete_id").notNull().references(() => athletes.id,{onDelete:"cascade"}),
+  account: text("account").notNull(),
+  sourceKey: text("source_key").notNull(),
+  startedAt: timestamp("started_at",{withTimezone:true}).notNull(),
+  day: date("day").notNull(),
+  result: jsonb("result").$type<RideResult>().notNull(),
+  decision: text("decision").notNull().default("review"),
+  workoutId: uuid("workout_id").unique().references(() => workouts.id,{onDelete:"set null"}),
+  managedVersion: integer("managed_version"),
+  version: integer("version").notNull().default(1),
+},t=>[uniqueIndex("trainerday_ride_unique").on(t.athleteId,t.account,t.sourceKey),index("trainerday_ride_day").on(t.athleteId,t.day)]);

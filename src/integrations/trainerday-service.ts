@@ -1,4 +1,5 @@
 import "server-only";
+import { permissions, rideAction } from "./trainerday-sync";
 import { and, eq, ne, desc } from "drizzle-orm";
 import { db } from "@/db/client";
 import { athletes, plans, planVersions, workouts, tdLinks, tdDeliveries as sent } from "@/db/schema";
@@ -134,6 +135,9 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     fail("Connect TrainerDay first");
   }
   if (action === "connect") fail("Check the current connection before changing riders");
+  if (action === "connectRides") return ticket(athleteId, link.revision);
+  if (["syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide"].includes(action))
+    return rideAction(link, athlete.timezone, op);
   const disconnectCode = digest("disconnect/" + link.revision);
   if (action === "disconnect") {
     if (op.confirm !== disconnectCode) fail("Confirm the current connection before disconnecting");
@@ -154,6 +158,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
       today,
       profile: athlete.displayName,
       disconnectCode,
+      rideSync: await permissions(link),
       recent: recent.map(summary),
     };
     try {

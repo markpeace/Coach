@@ -123,7 +123,10 @@ const withIdempotency = z.object({ idempotencyKey: z.string().min(8).max(200) })
 export const operationSchema = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("trainerDay"),
-    action: z.enum(["status", "connect", "disconnect", "preview", "send", "check"]),
+    action: z.enum(["status", "connect", "disconnect", "preview", "send", "check", "connectRides", "syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide"]),
+    rideId: uuid.optional(),
+    rideVersion: z.int().positive().optional(),
+    decision: z.enum(["link","unplanned","ignore","reopen"]).optional(),
     confirm: z.string().max(128).optional(),
     calendarDate: isoDate.optional(),
     target: z.strictObject({

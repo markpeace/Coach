@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db/client";
-import { everydayRecords as records, observations, reviews, workouts } from "@/db/schema";
+import { everydayRecords as records, observations, reviews, workouts, tdRides } from "@/db/schema";
 import { localClock, offset } from "./everyday";
 import type { Context } from "./everyday-service";
 import type { Award, Invitation } from "./stamps";
@@ -93,6 +93,8 @@ export async function journal(ctx: Context, scheduled: { date: string; title: st
   for (const { saved, payload: p } of feedback)
     if (p.kind === "strategy" && !p.retired && (p.feedback === "helped" || p.feedback === "unhelpful"))
       logged.add(localClock(zone, saved).date);
+  const extras=await db().select({day:tdRides.day}).from(tdRides).where(and(eq(tdRides.athleteId,athleteId),eq(tdRides.decision,"unplanned"),sql`${tdRides.day} >= ${start} and ${tdRides.day} < ${until}`));
+  for(const r of extras)logged.add(r.day);
   for (const { at } of [...training, ...reflections]) if (at) logged.add(localClock(zone, at).date);
   const weekNotes = notes
     .map((n) => ({ id: n.id, text: n.text, date: localClock(zone, n.at).date }))
