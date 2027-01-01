@@ -6,7 +6,7 @@ Each athlete has a distinct identity, goals, training priorities, metrics, locat
 
 ## Current position
 
-Lifecycle: **MVP v2 active; real-athlete validation continues in parallel**.
+Coach 0.6.0 · **Real-athlete validation**. [Today, quick logging and the stamp book](docs/product/daily-journal.md) share one athlete history with the conversational coach.
 
 The core product loop is:
 
@@ -81,7 +81,7 @@ The governing principle is **LLM-reasoned and code-grounded**. ChatGPT supplies 
 
 The legacy `gpt/` package remains migration/history material; OpenAPI Actions are not the supported conversational surface.
 
-During MVP validation the user-facing integration is **Coach Preview**, connected to the Preview MCP endpoint. Private runtime behaviour is bootstrapped through MCP initialization plus `coach_get_context`. The repository Skill is retained only as a distribution/reference form. The athlete list and profile also carry the current versioned guidance. Production has its own origin, OAuth identity and database. Releasing the same code leaves the Preview connection and athlete history in place.
+Use **Coach** for ongoing Production conversations. **Coach Preview MCP** is connected to the separate owner Preview ledger. Private runtime behaviour is bootstrapped through MCP initialization plus `coach_get_context`. The repository Skill is retained only as a distribution/reference form. The athlete list and profile also carry the current versioned guidance. Production has its own origin, OAuth identity and database. Releasing the same code leaves the Preview connection and athlete history in place.
 
 ## Live-data safety
 

@@ -3,7 +3,7 @@ name: coach
 description: Coach a selected athlete using the private Coach MCP app and durable athlete ledger. Use for athlete onboarding, weekly planning, plan revision and locking, workout execution/reflection, evidence handling, progress review, and next-week coaching. Prefer natural conversation, minimal trusted context reads, explicit athlete scope, evidence-grounded decisions, and durable writes only for facts or accepted coaching state that should persist.
 metadata:
   product: coach
-  version: "0.5.0"
+  version: "0.6.0"
 ---
 
 # Coach operating skill (distribution/reference form)
@@ -165,3 +165,7 @@ Never treat skill instructions as a substitute for those controls.
 ## Behavioural checks
 
 Use [references/behavioral-acceptance.md](references/behavioral-acceptance.md) when validating changes to this skill or the conversational surface. The examples are behavioural tests, not a script the athlete should have to experience.
+
+## Journal and stamps
+
+Use the server’s everyday entry guide for unplanned movement, deliberate rest and personal wins. Keep each report in one place. Never infer activity from the date of a note. Only recognise verified stamps from the selected athlete’s Today response. Respect a hidden collection or quiet logging.

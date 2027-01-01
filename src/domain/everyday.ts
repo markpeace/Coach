@@ -78,6 +78,13 @@ const diary = { date: day, note: text(350).optional() };
 export const entrySchema = z
   .discriminatedUnion("kind", [
     goal,
+    z.strictObject({ kind: z.literal("recognition"), enabled: z.boolean() }),
+    z.strictObject({
+      kind: z.literal("moment"), id, ...diary,
+      activity: z.enum(["strength","cycle","run","walk","other","rest","win"]),
+      minutes: z.int().positive().max(1440).optional(),
+      retired: z.boolean(),
+    }),
     z.strictObject({
       kind: z.literal("drinks"),
       ...diary,
@@ -114,6 +121,10 @@ export const entrySchema = z
   .superRefine((v, c) => {
     function problem(message: string) {
       c.addIssue({ code: "custom", message });
+    }
+    if (v.kind === "moment") {
+      if (["rest", "win"].includes(v.activity) && v.minutes !== undefined) problem("Only activities have a duration");
+      if (["win","other"].includes(v.activity) && !v.note) problem("Add a few words about what happened");
     }
     if (v.kind === "goal") {
       if (v.mode === "log" && v.reminder) problem("Quiet logging cannot include a check-in");
@@ -167,6 +178,7 @@ export const group = (m: Measure) =>
   m === "free" || m === "units" ? "drinks" : m === "lunch" || m in nutrients ? "meals" : "action";
 export function key(v: Entry) {
   switch (v.kind) {
+    case "recognition": return "recognition";
     case "drinks":
     case "meals":
       return v.kind + ":" + v.date;

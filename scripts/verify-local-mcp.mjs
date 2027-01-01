@@ -75,7 +75,7 @@ assert(names.tools.some((t) => t.name === "coach_get_everyday"));
 const call = async (name, args = {}) =>
   (await rpc("tools/call", { name, arguments: args })).structuredContent;
 const guide = await call("coach_get_context");
-assert.equal(guide.data.behaviouralContractRevision, "coach-everyday-v2");
+assert.equal(guide.data.behaviouralContractRevision, "coach-journal-v1");
 assert.deepEqual((await call("coach_list_athletes")).coach, guide.data);
 const athleteId = (
   await call("coach_write", {
@@ -114,4 +114,11 @@ assert.equal(
   (await call("coach_get_today", { athleteId, date: "2026-12-31" })).data.everyday.rows[0].payload.title,
   entry.title,
 );
+const onDate="2026-12-31";
+const win={kind:"moment",activity:"win",id:randomUUID(),date:onDate,note:"Set aside some quiet time",retired:false};
+await call("coach_write",{operation:"saveEveryday",athleteId,accepted:true,expectedVersion:0,idempotencyKey:randomUUID(),entry:win});
+const fromToday=(await call("coach_get_today",{athleteId,date:onDate})).data;
+assert.equal(fromToday.journal.stamps[0].id,"win");
+assert.equal(fromToday.journal.stamps[0].date,onDate);
+assert.equal(fromToday.everyday.rows.some(r=>r.payload.note===win.note),true);
 console.log("Local OAuth + MCP guide, fallback, write + reads passed", init.serverInfo, names.tools.length);

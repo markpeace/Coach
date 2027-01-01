@@ -21,6 +21,8 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 
 ## Current durable product memory
 
+- [Daily journal and stamp book](product/daily-journal.md) covers the app, recognition rules, shared entry model and real-use questions for CCH-52 to CCH-55.
+
 - `docs/product/product-definition.md`: landed product purpose, user model, experience principles and known domain concepts.
 - `docs/product/athlete-foundation.md`: athlete identity, persona, priorities, qualitative/quantitative goal model, events, locations/equipment and metrics foundation.
 - `docs/product/weekly-planning.md`: weekly planning ritual, availability, temporary context, plan lifecycle, session intent, adaptation and athlete preference model.

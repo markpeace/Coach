@@ -86,6 +86,7 @@ export function brief(ctx: Context) {
     ...ctx,
     rows: ctx.rows
       .filter(({ payload: p }) => {
+        if (p.kind === "moment" || p.kind === "recognition") return true;
         if (p.kind === "goal") return !p.paused;
         if (p.kind === "strategy") return visible.some((g) => g.id === p.goalId && g.mode !== "log");
         if (p.kind === "meals")
@@ -113,7 +114,14 @@ function validateLink(v: Entry, goals: Goal[], now: string, old?: RecordView) {
       throw new DomainError("VALIDATION", "Use a new goal for a different measure");
     return;
   }
-  if (v.kind === "favourite") return;
+  if (v.kind === "favourite" || v.kind === "recognition") return;
+  if (v.kind === "moment") {
+    if (v.date > now) throw new DomainError("VALIDATION", "Use today or an earlier day for your journal");
+    if (old?.payload.kind === "moment" && old.payload.date !== v.date)
+      throw new DomainError("CONFLICT", "A journal entry cannot move between days");
+    if (v.retired && !old) throw new DomainError("NOT_FOUND", "No such journal entry");
+    return;
+  }
   if ("goalId" in v) {
     const g = goals.find((g) => g.id === v.goalId);
     if (!g) throw new DomainError("NOT_FOUND", "Choose a goal for this athlete");

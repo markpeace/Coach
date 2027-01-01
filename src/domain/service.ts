@@ -1,4 +1,5 @@
 import "server-only";
+import {journal} from "./journal";
 import {brief,everyday,writeEveryday} from "./everyday-service";
 import { isDeepStrictEqual } from "node:util";
 import { offset } from "./everyday";
@@ -197,7 +198,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
     }
     case "getToday": {
       const dayInfo=await everyday(op.athleteId,op.date);
-      const matchingPlans = await db().select({ plan: plans, payload: planVersions.payload })
+      const weekPlans = await db().select({ plan: plans, payload: planVersions.payload })
         .from(plans)
         .innerJoin(planVersions, and(
           eq(planVersions.planId, plans.id),
@@ -207,18 +208,22 @@ export async function executeOperation(input: unknown): Promise<Result> {
         .where(and(
           eq(plans.athleteId, op.athleteId),
           inArray(plans.status, ["draft", "locked"]),
-          sql`${planVersions.payload}->'sessions' @> ${JSON.stringify([{ date: op.date }])}::jsonb`,
+          sql`EXISTS (SELECT 1 FROM jsonb_array_elements(${planVersions.payload}->'sessions') AS item
+            WHERE item->>'date' BETWEEN ${dayInfo.start} AND ${offset(dayInfo.start,6)})`,
         ))
         .orderBy(desc(sql`${plans.status} = 'locked'`), desc(plans.weekStart));
+      const parsed = weekPlans.map(row=>({plan:row.plan, payload:planPayloadSchema.parse(row.payload)}));
+      const matchingPlans = parsed.filter(row=>row.payload.sessions.some(s=>s.date===op.date));
+      const journalData=await journal(dayInfo,parsed.flatMap(p=>p.payload.sessions.map(s=>({date:s.date,title:s.title,draft:p.plan.status==="draft"}))));
       if (!matchingPlans.length) {
-        return { everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
+        return { journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
       }
 
       const dayWorkouts = await db().select().from(workouts).where(and(
         eq(workouts.athleteId, op.athleteId),
         inArray(workouts.planId, matchingPlans.map(({ plan }) => plan.id)),
       ));
-      const sessions = matchingPlans.flatMap(({ plan, payload }) => planPayloadSchema.parse(payload).sessions
+      const sessions = matchingPlans.flatMap(({ plan, payload }) => payload.sessions
         .filter(session => session.date === op.date)
         .map(session => ({
           plan,
@@ -227,7 +232,7 @@ export async function executeOperation(input: unknown): Promise<Result> {
           adapted: plan.baselineVersion !== null && plan.version !== plan.baselineVersion,
         })));
       // Keep the single-session fields for existing web and conversational clients.
-      return { everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
+      return { journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
     }
     case "createExercise": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);

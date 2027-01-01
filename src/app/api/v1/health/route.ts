@@ -12,7 +12,8 @@ export async function GET() {
     return apiSuccess({
       service: "coach",
       status: "ok",
-      version: "0.5.0",
+      version: COACH_MCP_SERVER_VERSION,
+      journal: true,
       environment: COACH_RUNTIME_ENVIRONMENT,
       coaching: COACH_BEHAVIOURAL_CONTRACT_REVISION,
       mcp: COACH_MCP_SERVER_VERSION,

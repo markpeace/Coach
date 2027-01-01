@@ -988,7 +988,7 @@ function Entries({ ctx, view, date, save }: { ctx: Context; view: View; date: st
   );
   if (today && !shown.length && !diaries.length) return null;
   return (
-    <section className="ed-block">
+    <section className="ed-block" id={"everyday-"+view} tabIndex={-1}>
       <div className="spread">
         <div>
           <p className="eyebrow">{managing ? "Optional" : "Everyday goals"}</p>
@@ -996,7 +996,7 @@ function Entries({ ctx, view, date, save }: { ctx: Context; view: View; date: st
             {managing
               ? "Everyday coaching"
               : today
-                ? "Your day"
+                ? "Your goals"
                 : plan
                   ? "Alongside training"
                   : "How the week went"}
@@ -1081,7 +1081,7 @@ function Entries({ ctx, view, date, save }: { ctx: Context; view: View; date: st
       </div>
       {today &&
         diaries.map((kind) => (
-          <article key={kind} className="card">
+          <article key={kind} className="card" tabIndex={-1} id={"diary-"+kind}>
             <DiaryEditor {...{ date, kind, save, ctx }} />
           </article>
         ))}
@@ -1123,12 +1123,14 @@ export function Everyday({
   view,
   call,
   initial,
+  onSaved,
 }: {
   athleteId: string;
   date: string;
   view: View;
   call: Call;
   initial?: Context;
+  onSaved?: () => Promise<unknown>;
 }) {
   const [ctx, update] = useState<Context | undefined>(initial);
   const [busy, lock] = useState(false);
@@ -1176,6 +1178,7 @@ export function Everyday({
       pending.current = null;
       notify("Saved");
       await refresh();
+      await onSaved?.();
       return true;
     } catch (e) {
       fail((e as Error).message);

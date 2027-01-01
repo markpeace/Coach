@@ -1,5 +1,5 @@
-export const COACH_MCP_SERVER_VERSION = "0.5.0";
-export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-everyday-v2";
+export const COACH_MCP_SERVER_VERSION = "0.6.0";
+export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-journal-v1";
 export const COACH_RUNTIME_ENVIRONMENT = process.env.COACH_RUNTIME_ENV === "production" ? "production" : "preview";
 const environmentName = COACH_RUNTIME_ENVIRONMENT === "production" ? "Production" : "Preview";
 export const COACH_MCP_SERVER_NAME = COACH_RUNTIME_ENVIRONMENT === "production" ? "Coach" : "Coach Preview";
@@ -82,6 +82,9 @@ export const COACH_BEHAVIOURAL_CONTRACT = {
     strategy: "id, goalId, cue, action, fallback?, review (date), feedback (pending/helped/unhelpful/untested), comment?, retired (boolean).",
     favourite: "id, item (one drink or food), retired (boolean).",
     dismiss: "goalId, date (today).",
+    moment: "For an explicitly reported, unplanned activity, rest or personal win use a stable id, date, activity (strength, cycle, run, walk, other, rest or win), note (required for other and win), minutes? (positive whole minutes for movement only), retired (boolean). Edit using the same id and date. Use the workout flow for planned sessions. Never count the same report twice.",
+    recognition: "To hide or restore stamps by request save kind recognition with enabled boolean. The key is recognition. Read coach_get_today for journal.stamps. Null means hidden. Only describe awards returned by Coach, on request or if welcome. Never push a streak, food restriction, drink count or exercise for a stamp.",
+    journal: "Review dated moment entries alongside completed sessions. journal.notes are observations grouped by saved date, which may differ from event date. A note or an empty calendar alone cannot establish what happened.",
   },
   behaviourChange: [
     "Start with what matters and what the person wants to keep. Reflect ambivalence without judgement. Ask one open question that distinguishes practical barriers from emotions, habits, enjoyment or social pressure. Adapt to the selected direct, curious or practical style. Avoid scripted interviews.",
