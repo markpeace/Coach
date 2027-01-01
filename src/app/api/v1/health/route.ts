@@ -1,3 +1,4 @@
+import { enabled } from "@/integrations/trainerday-oauth";
 import { apiSuccess } from "@/lib/api";
 import {
   COACH_RUNTIME_ENVIRONMENT,
@@ -13,6 +14,7 @@ export async function GET() {
       service: "coach",
       status: "ok",
       version: COACH_MCP_SERVER_VERSION,
+      trainerDayConfigured: enabled(),
       journal: true,
       trails: true,
       environment: COACH_RUNTIME_ENVIRONMENT,

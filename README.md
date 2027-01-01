@@ -6,6 +6,8 @@ Each athlete has a distinct identity, goals, training priorities, metrics, locat
 
 ## Current position
 
+Preview 0.8.0-preview.1 adds [TrainerDay calendar delivery](docs/architecture/trainerday-preview.md) for an explicitly linked rider. The existing MCP and the web profile share this workflow. Automatic activity return remains deferred.
+
 Coach 0.7.0 · **Real-athlete validation**. [Today and quick logging](docs/product/daily-journal.md) share one athlete history with the conversational coach. [Personal stamp trails](docs/product/personal-trails.md) let Coach invent the next clue, draw a keepsake and revisit its story entirely in chat.
 
 The core product loop is:

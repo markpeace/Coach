@@ -1,3 +1,4 @@
+import { origin } from "@/integrations/trainerday-oauth";
 import { executeOperation } from "@/domain/service";
 import { DomainError } from "@/domain/invariants";
 import { hasHouseholdSession, isValidActionKey } from "@/lib/auth";
@@ -9,6 +10,8 @@ export async function POST(request: Request) {
     const action = isValidActionKey(request.headers.get("authorization"));
     if (!household && !action) return Response.json({ ok: false, error: { code: "AUTH", message: "Authentication required" } }, { status: 401 });
     const input = await request.json().catch(() => { throw new DomainError("VALIDATION", "Request body must be valid JSON"); });
+    if (input?.operation === "trainerDay" && (!household || request.headers.get("origin") !== origin))
+      throw new DomainError("AUTH", "Use Coach Preview to manage TrainerDay");
     const data = await executeOperation(input);
     return apiSuccess(data);
   } catch (error) { return apiFailure(error); }

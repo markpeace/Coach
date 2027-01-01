@@ -186,3 +186,34 @@ export const everydayRecords = pgTable("everyday_records", {
   payload:jsonb("payload").$type<import("@/domain/everyday").Entry>().notNull(),
   createdAt:timestamp("created_at",{withTimezone:true}).notNull().defaultNow()
 },t=>[primaryKey({columns:[t.athleteId,t.itemKey,t.version]}),index("everyday_period").on(t.athleteId,t.onDate)]);
+
+export const tdAuth = pgTable("trainerday_auth", {
+  athleteId: uuid("athlete_id").primaryKey().references(() => athletes.id, {onDelete: "cascade"}),
+  challenge: text("challenge").notNull().unique(),
+  phase: text("phase").notNull(),
+  browserHash: text("browser_hash"),
+  pending: text("pending"),
+  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+});
+export const tdLinks = pgTable("trainerday_links", {
+  athleteId: uuid("athlete_id").primaryKey().references(() => athletes.id, {onDelete: "cascade"}),
+  account: text("account").notNull().unique(),
+  revision: uuid("revision").notNull().defaultRandom(),
+  grantBox: text("grant_box").notNull(),
+  connectedAt: timestamp("connected_at",{withTimezone:true}).notNull().defaultNow(),
+});
+export const tdDeliveries = pgTable("trainerday_deliveries", {
+  athleteId: uuid("athlete_id").notNull().references(() => athletes.id,{onDelete:"cascade"}),
+  account: text("account").notNull(),
+  sessionRef: text("session_ref").notNull(),
+  receiptId: uuid("receipt_id").notNull().defaultRandom(),
+  requestKey: text("request_key").notNull().unique(),
+  fingerprint: text("fingerprint").notNull(),
+  snapshot: jsonb("snapshot").$type<import("../domain/cycling").AcceptedRide>().notNull(),
+  status: text("status").notNull(),
+  eventId: text("event_id"),
+  workoutId: text("workout_id"),
+  issues: jsonb("issues").$type<string[]>().notNull().default([]),
+  createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
+  checkedAt: timestamp("checked_at",{withTimezone:true}),
+},t=>[primaryKey({columns:[t.athleteId,t.account,t.sessionRef]}), uniqueIndex("trainerday_event_unique").on(t.account,t.eventId)]);

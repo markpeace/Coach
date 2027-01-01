@@ -12,6 +12,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { TrainerDayPanel } from "./trainerday-panel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell, type Athlete } from "./app-shell";
 import { DailyJournal, WeekNotes } from "./daily-journal";
@@ -565,6 +566,7 @@ function AthleteView({
           </div>
         )}
       </section>
+      {athleteId && data?.athlete?.id===athleteId && <TrainerDayPanel key={athleteId} athleteId={athleteId} call={action} />}
       {everyday}
       <div className="settings">
         <details className="card" open={!athleteId}>
@@ -1158,6 +1160,12 @@ function PlanView({
                 )}
               </div>
               <p>{current.rationale}</p>
+              {plan.status==="locked" && current.sessions.some((s: PlanSession)=>s.modality==="cycle"&&s.prescription.ride) && (
+                <TrainerDayPanel key={[athleteId,plan.id,plan.version].join("/")} athleteId={athleteId} call={action}
+                  rides={current.sessions.filter((s: PlanSession)=>s.modality==="cycle"&&s.prescription.ride).map((s:PlanSession)=>({
+                    label:s.date+" · "+s.title,target:{type:"plan",planId:plan.id,version:plan.version,sessionKey:s.key}
+                  }))} />
+              )}
               <div className="grid">
                 {current.sessions.map((s: any) => (
                   <SessionCard key={s.key} session={s} plan={plan} />

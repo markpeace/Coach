@@ -1,3 +1,4 @@
+import { rideSchema, rideSeconds } from "./cycling";
 import {entrySchema} from "./everyday";
 import { z } from "zod";
 
@@ -73,7 +74,10 @@ const commonSession = z.object({
 export const planSessionSchema = z.discriminatedUnion("modality", [
   commonSession.extend({ modality: z.literal("strength"), prescription: z.object({ exercises: z.array(strengthExerciseSchema).min(1).max(30) }) }),
   commonSession.extend({ modality: z.literal("run"), prescription: z.object({ durationMinutes: z.number().positive().optional(), distanceKm: z.number().positive().optional(), intensity: z.string().min(1).max(120), paceOrZone: z.string().max(80).optional(), intervals: z.array(z.string().max(120)).max(30).optional(), strides: z.string().max(120).optional() }) }),
-  commonSession.extend({ modality: z.literal("cycle"), prescription: z.object({ durationMinutes: z.number().positive(), intensity: z.string().min(1).max(120), powerGuidance: z.string().max(120).optional(), zwiftWorkout: z.string().max(160).optional() }) }),
+  commonSession.extend({ modality: z.literal("cycle"), prescription: z.object({ durationMinutes: z.number().positive(), intensity: z.string().min(1).max(120), powerGuidance: z.string().max(120).optional(), zwiftWorkout: z.string().max(160).optional(), ride: rideSchema.optional() }) }).refine(session => {
+    const { ride, durationMinutes } = session.prescription;
+    return !ride || (durationMinutes === session.durationMinutes && rideSeconds(ride) === durationMinutes * 60);
+  }, { message: "The agreed duration must match the structured ride", path: ["prescription", "ride"] }),
 ]);
 export const planPayloadSchema = z.object({ rationale: z.string().min(1).max(1200), sessions: z.array(planSessionSchema).max(14).refine(list=>new Set(list.map(v=>v.key)).size===list.length,"Session keys must be unique") });
 
@@ -117,6 +121,7 @@ export const decisionTraceSchema = z.object({
 const withAthlete = z.object({ athleteId: uuid });
 const withIdempotency = z.object({ idempotencyKey: z.string().min(8).max(200) });
 export const operationSchema = z.discriminatedUnion("operation", [
+  z.object({operation:z.literal("trainerDay"), action:z.enum(["status","connect","disconnect","preview","send","check"]), confirm:z.string().max(128).optional(), target:z.discriminatedUnion("type",[z.object({type:z.literal("test"),date:isoDate}),z.object({type:z.literal("plan"),planId:uuid,sessionKey:z.string().min(1).max(128),version:z.int().positive()})]).optional()}).merge(withAthlete).merge(withIdempotency),
   z.object({operation:z.literal("getEveryday"),date:z.iso.date().optional()}).merge(withAthlete),
   z.object({operation:z.literal("saveEveryday"),entry:entrySchema,expectedVersion:z.int().nonnegative(),accepted:z.literal(true)}).merge(withAthlete).merge(withIdempotency),
   z.object({ operation: z.literal("listAthletes") }),

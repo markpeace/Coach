@@ -1,4 +1,5 @@
 import "server-only";
+import { trainerDay } from "@/integrations/trainerday-service";
 import {journal} from "./journal";
 import {brief,everyday,writeEveryday} from "./everyday-service";
 import { isDeepStrictEqual } from "node:util";
@@ -78,6 +79,7 @@ function sessionFrom(payload: unknown, key: string) {
 export async function executeOperation(input: unknown): Promise<Result> {
   const op = operationSchema.parse(input);
   switch (op.operation) {
+    case "trainerDay": return trainerDay(op);
     case "getEveryday": return everyday(op.athleteId,op.date);
     case "saveEveryday": return writeEveryday(op);
     case "listAthletes": return db().select().from(athletes).where(eq(athletes.active, true)).orderBy(asc(athletes.displayName));

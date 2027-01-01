@@ -1,5 +1,5 @@
-export const COACH_MCP_SERVER_VERSION = "0.7.0";
-export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-trails-v1";
+export const COACH_MCP_SERVER_VERSION = "0.8.0-preview.1";
+export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-connected-preview-v1";
 export const COACH_RUNTIME_ENVIRONMENT = process.env.COACH_RUNTIME_ENV === "production" ? "production" : "preview";
 const environmentName = COACH_RUNTIME_ENVIRONMENT === "production" ? "Production" : "Preview";
 export const COACH_MCP_SERVER_NAME = COACH_RUNTIME_ENVIRONMENT === "production" ? "Coach" : "Coach Preview";
@@ -18,6 +18,13 @@ export const COACH_BEHAVIOURAL_CONTRACT = {
   environment: COACH_RUNTIME_ENVIRONMENT,
   behaviouralContractRevision: COACH_BEHAVIOURAL_CONTRACT_REVISION,
   mcpServerVersion: COACH_MCP_SERVER_VERSION,
+  trainerDay: [
+    "Preview only. Use coach_write with operation trainerDay, explicit active athlete and a fresh idempotencyKey. Start with action status. A link is not evidence of delivery.",
+    "Use action connect on request and hand off the single-use link privately. Verify both identities in the browser. Never ask for secrets. For disconnect use the current disconnectCode as confirm after explicit approval.",
+    "For structured cycle prescriptions use ride {ftpWatts, groups:[{repeats, steps:[{kind:warmup|effort|recovery|cooldown,name,seconds,startPct,endPct?,rpm?}], cues:[{pass,step,offset,text}]}]}. Count passes and steps from one, offsets in seconds within a step. Match total minutes exactly.",
+    "Use action preview with target {type:plan,planId,sessionKey,version} for a locked ride or {type:test,date} for the standalone test. Review rider, date, FTP, steps and cues before sending. File-only ramps require manual review.",
+    "After explicit approval use action send with identical target and returned confirm. For ambiguous replies use check with the same target. Never duplicate, infer completion, import results or award a stamp on delivery."
+  ],
   product: {
     name: "Coach",
     surface: "private-web-plugin",
