@@ -99,3 +99,28 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   await box.getByText("Confirm disconnect").click();
   await expect(box.getByText("Connect TrainerDay", { exact: true })).toBeVisible();
 });
+
+test("the pairing form sends the exact origin and hides the ticket and callback code", async ({ page }) => {
+  const { readFile } = await import("node:fs/promises");
+  const routeSource = await readFile("src/app/api/trainerday/[step]/route.ts", "utf8");
+  const policy = routeSource.match(/"Referrer-Policy": "([^"]+)"/)?.[1];
+  expect(policy).toBeTruthy();
+  const host = "https://coach.example.test";
+  let submitted: Record<string, string> = {};
+  await page.route("**/*", async (route) => {
+    if (route.request().method() === "POST") {
+      submitted = await route.request().allHeaders();
+      return route.fulfill({ body: "Complete", contentType: "text/html" });
+    }
+    await route.fulfill({
+      headers: { "Referrer-Policy": policy! },
+      contentType: "text/html",
+      body: '<form method="post" action="/api/trainerday/start"><button>Continue</button></form>',
+    });
+  });
+  await page.goto(host + "/api/trainerday/connect?ticket=fictional");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Complete")).toBeVisible();
+  expect(submitted.origin).toBe(host);
+  expect(submitted.referer ?? "").not.toContain("ticket");
+});

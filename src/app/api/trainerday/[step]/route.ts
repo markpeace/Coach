@@ -16,7 +16,8 @@ const cookie = "__Host-coach-trainerday";
 const headers = {
   "Content-Type": "text/html; charset=utf-8",
   "Cache-Control": "private, no-store",
-  "Referrer-Policy": "no-referrer",
+  // A form POST needs its Origin. Send only the origin, never a ticket or callback query.
+  "Referrer-Policy": "strict-origin",
   "X-Robots-Tag": "noindex, nofollow",
   "Content-Security-Policy":
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self' https://api.trainerday.com https://app.trainerday.com; base-uri 'none'; frame-ancestors 'none'",
