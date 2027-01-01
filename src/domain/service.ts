@@ -1,7 +1,8 @@
 import "server-only";
-import { tdSync } from "@/db/schema";
+import { tdSync, tdLinks, tdWeeks } from "@/db/schema";
 import { enabled, production } from "@/integrations/trainerday-oauth";
 import { resultsFor } from "@/integrations/trainerday-ledger";
+import { acceptedWeek, sendAfterAcceptance } from "@/integrations/trainerday-weeks";
 import { trainerDay } from "@/integrations/trainerday-service";
 import {journal} from "./journal";
 import {brief,everyday,writeEveryday} from "./everyday-service";
@@ -79,10 +80,14 @@ function sessionFrom(payload: unknown, key: string) {
   return session;
 }
 
-export async function executeOperation(input: unknown): Promise<Result> {
+export async function executeOperation(input: unknown, calendarAllowed=true): Promise<Result> {
   const op = operationSchema.parse(input);
   switch (op.operation) {
-    case "trainerDay": return trainerDay(op);
+    case "trainerDay": {
+      if(!calendarAllowed)throw new DomainError("AUTH","Use the Coach profile or chat to manage TrainerDay");
+      if(["setAutoWeeks","syncWeek","stopWeek","resolveCalendar"].includes(op.action))return idempotent(op,()=>trainerDay(op));
+      return trainerDay(op);
+    }
     case "getEveryday": return everyday(op.athleteId,op.date);
     case "saveEveryday": return writeEveryday(op);
     case "listAthletes": return db().select().from(athletes).where(eq(athletes.active, true)).orderBy(asc(athletes.displayName));
@@ -177,15 +182,18 @@ export async function executeOperation(input: unknown): Promise<Result> {
     case "lockPlan": return idempotent(op, async () => {
       const state = await getPlanState(op.athleteId, op.planId);
       if (state.plan.status !== "draft" || state.plan.version !== op.expectedVersion) throw new DomainError("CONFLICT", "Plan is already locked or the version is stale");
-      const [updated] = await db().update(plans).set({ status: "locked", baselineVersion: state.plan.version, updatedAt: new Date() }).where(and(eq(plans.id, op.planId), eq(plans.athleteId, op.athleteId), eq(plans.status, "draft"), eq(plans.version, op.expectedVersion))).returning();
+      const {updated,job}=await db().transaction(async tx=>{
+      const [updated] = await tx.update(plans).set({ status: "locked", baselineVersion: state.plan.version, updatedAt: new Date() }).where(and(eq(plans.id, op.planId), eq(plans.athleteId, op.athleteId), eq(plans.status, "draft"), eq(plans.version, op.expectedVersion))).returning();
       if (!updated) throw new DomainError("CONFLICT", "Plan changed while locking");
-      return { ...updated, baseline: state.current.payload };
+      return {updated,job:await acceptedWeek(tx,op,updated.version,calendarAllowed)};
+      });
+      return { ...updated, baseline: state.current.payload,...await sendAfterAcceptance(job,op.trainerDay) };
     });
     case "adaptPlan": return idempotent(op, async () => {
       const state = await getPlanState(op.athleteId, op.planId);
       if (state.plan.status !== "locked" || state.plan.baselineVersion === null || state.plan.version !== op.expectedVersion) throw new DomainError("CONFLICT", "Only the current locked plan can be adapted");
       const next = state.plan.version + 1;
-      return db().transaction(async tx => {
+      const {updated,job}=await db().transaction(async tx => {
         const [updated] = await tx.update(plans).set({ version: next, rationale: op.plan.rationale, updatedAt: new Date() }).where(and(eq(plans.id, op.planId), eq(plans.athleteId, op.athleteId), eq(plans.status, "locked"), eq(plans.version, op.expectedVersion))).returning();
         if (!updated) throw new DomainError("CONFLICT", "Plan changed while adapting");
         const begun=await tx.select({key:workouts.sessionKey}).from(workouts).where(and(eq(workouts.athleteId,op.athleteId),eq(workouts.planId,op.planId)));
@@ -193,13 +201,17 @@ export async function executeOperation(input: unknown): Promise<Result> {
           if(!isDeepStrictEqual(sessionFrom(state.current.payload,key),op.plan.sessions.find(s=>s.key===key)))throw new DomainError("CONFLICT","This session already started. Adapt only the remaining sessions.");
         }
         await tx.insert(planVersions).values({ planId: op.planId, athleteId: op.athleteId, version: next, reason: `accepted_adaptation:${op.reason}`, payload: op.plan });
-        return { ...updated, baseline: state.baseline?.payload, current: op.plan };
+        return {updated,job:await acceptedWeek(tx,op,next,calendarAllowed)};
       });
+      return { ...updated, baseline: state.baseline?.payload, current: op.plan,...await sendAfterAcceptance(job,op.trainerDay) };
     });
     case "getPlan": {
       const state = await getPlanState(op.athleteId, op.planId, op.weekStart);
       const workoutRows = await db().select().from(workouts).where(and(eq(workouts.athleteId, op.athleteId), eq(workouts.planId, state.plan.id)));
-      return { ...state, workouts: workoutRows };
+      const [calendar]=enabled()?await db().select({tracked:tdWeeks.enabled}).from(tdLinks)
+        .leftJoin(tdWeeks,and(eq(tdWeeks.athleteId,tdLinks.athleteId),eq(tdWeeks.revision,tdLinks.revision),eq(tdWeeks.scope,state.plan.id)))
+        .where(eq(tdLinks.athleteId,op.athleteId)):[];
+      return { ...state, workouts: workoutRows, calendarConnected:!!calendar, calendarTracked:!!calendar?.tracked };
     }
     case "getToday": {
       const dayInfo=await everyday(op.athleteId,op.date);

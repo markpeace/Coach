@@ -1,4 +1,6 @@
 "use client";
+import { CalendarPreference, CalendarWeek } from "./calendar-week";
+import type { Week, WeekStatus } from "@/domain/calendar-week";
 import { RideControls, type SyncState } from "./ride-results";
 import { useEffect, useState } from "react";
 import type { AcceptedRide } from "@/domain/cycling";
@@ -7,29 +9,32 @@ import type { CoachOperation } from "@/domain/contracts";
 type Input = Extract<CoachOperation, { operation: "trainerDay" }>;
 type Target = NonNullable<Input["target"]>;
 type Receipt = { status: string; title: string; date: string; issues?: string[]; target: Target };
-type Response = Partial<Receipt> & {
-  rideSync?: SyncState;
-  enabled?: boolean;
-  connected?: boolean;
-  ready?: boolean;
-  environment?: "production" | "preview";
-  profile?: string;
-  username?: string;
-  ftpWatts?: number;
-  recent?: Receipt[];
-  connectUrl?: string;
-  disconnectCode?: string;
-  confirm?: string;
-  ride?: AcceptedRide;
-  advice?: string;
-  reason?: string;
-  message?: string;
-  zwo?: string;
-  otherEvents?: number;
-};
+type Response = Partial<Receipt> &
+  Partial<WeekStatus> & {
+    weekCode?: string;
+    rideSync?: SyncState;
+    enabled?: boolean;
+    connected?: boolean;
+    ready?: boolean;
+    environment?: "production" | "preview";
+    profile?: string;
+    username?: string;
+    ftpWatts?: number;
+    recent?: Receipt[];
+    connectUrl?: string;
+    disconnectCode?: string;
+    confirm?: string;
+    ride?: AcceptedRide;
+    advice?: string;
+    reason?: string;
+    message?: string;
+    zwo?: string;
+    otherEvents?: number;
+  };
 type Props = {
   athleteId: string;
   call: (arg: Record<string, unknown>) => Promise<Response>;
+  week?: Week;
   rides?: { label: string; target: Target }[];
 };
 const words: Record<string, string> = {
@@ -48,7 +53,7 @@ const request = (athleteId: string, action: Input["action"], target?: Target, co
   idempotencyKey: crypto.randomUUID(),
 });
 
-export function TrainerDayPanel({ athleteId, call, rides }: Props) {
+export function TrainerDayPanel({ athleteId, call, rides, week }: Props) {
   const [link, setLink] = useState<Response>(),
     [result, setResult] = useState<Response>(),
     [selected, setSelected] = useState<Target>(),
@@ -91,7 +96,7 @@ export function TrainerDayPanel({ athleteId, call, rides }: Props) {
       setBusy(false);
     }
   }
-  if (link?.enabled === false || (!link && !error) || (rides && !rides.length)) return null;
+  if (link?.enabled === false || (!link && !error) || (rides && !rides.length && !week)) return null;
   const ride = result?.ride;
   return (
     <section className="card" aria-label="TrainerDay" style={{ marginBlock: 16, overflowWrap: "anywhere" }}>
@@ -113,11 +118,29 @@ export function TrainerDayPanel({ athleteId, call, rides }: Props) {
       )}
       <p className="muted">
         {link?.ready && !rides
-          ? "Open an agreed week to preview and send a structured ride. "
-          : "You choose what to send. "}
+          ? "You can agree your programme in chat or on the Plan page."
+          : "Coach checks each ride against your agreed plan."}
       </p>
+      {link?.connected && !rides && link.weekCode && (
+        <CalendarPreference
+          key={athleteId + link.weekCode}
+          athleteId={athleteId}
+          call={call}
+          automatic={!!link.automatic}
+          code={link.weekCode}
+        />
+      )}
+      {link?.connected && week && link.weekCode && (
+        <CalendarWeek athleteId={athleteId} call={call} week={week} hasRides={!!rides?.length} />
+      )}
       {link?.connected && !rides && link.rideSync && (
-        <RideControls key={athleteId} athleteId={athleteId} initial={link.rideSync} preview={link.environment==="preview"} call={call}/>
+        <RideControls
+          key={athleteId}
+          athleteId={athleteId}
+          initial={link.rideSync}
+          preview={link.environment === "preview"}
+          call={call}
+        />
       )}
       <div className="actions" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         {link && !link.connected && (

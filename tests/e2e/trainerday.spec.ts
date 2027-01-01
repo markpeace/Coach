@@ -19,6 +19,7 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   });
   const { data } = await create.json();
   await page.evaluate((id) => localStorage.setItem("coach-athlete", id), data.id);
+  let automatic = false;
   let active = true,
     decision = "review";
   let posts = 0,
@@ -86,6 +87,8 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
           enabled: true,
           ready: connected,
           rideSync: { enabled: true, active },
+          weekCode: "setting",
+          automatic,
           connected,
           username: "Example rider",
           profile: "Fixture",
@@ -120,6 +123,28 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
             },
           ],
         };
+        break;
+      case "setAutoWeeks":
+        expect(op.confirm).toBe("setting");
+        expect(op.accepted).toBe(true);
+        automatic = op.automatic;
+        value = { automatic, weekCode: "setting" };
+        break;
+      case "weekStatus":
+        value = { tracking: false, automatic, pending: false, report: null };
+        break;
+      case "syncWeek":
+        expect(op.week).toEqual({ planId, version: 1 });
+        expect(op.accepted).toBe(true);
+        value = {
+          tracking: true,
+          report: {
+            rows: [{ key: "ride", title: "Easy spin", date, status: "sent", message: "Both dates checked." }],
+          },
+        };
+        break;
+      case "stopWeek":
+        value = { tracking: false };
         break;
       case "preview":
         expect(op.target).toEqual(target);
@@ -167,6 +192,8 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   const box = page.getByRole("region", { name: "TrainerDay" });
   await expect(box).toContainText("Example rider");
   await expect(box).not.toContainText("10 min test");
+  await box.getByText("Sync future weeks automatically").click();
+  await expect(box.getByText("Turn off weekly sync")).toBeVisible();
   await expect(box).toContainText("Which ride was this?");
   await expect(box).toContainText("Heart rate unknown");
   await box.getByText("Check rides now").click();
@@ -179,6 +206,10 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   expect(posts).toBe(0);
   await expect(box).not.toContainText("Connected training · Preview");
   await page.goto("/plan?weekStart=" + weekStart);
+  await box.getByText("Send and sync this week").click();
+  await expect(box).toContainText("Both dates checked.");
+  await box.getByText("Stop syncing this week").click();
+  await expect(box.getByText("Send and sync this week")).toBeVisible();
   await box.getByRole("button", { name: /Preview .*Easy spin/ }).click();
   await expect(box).toContainText("Test prompt");
   expect(posts).toBe(0);

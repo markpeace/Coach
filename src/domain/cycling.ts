@@ -86,7 +86,7 @@ export function acceptedRide(state: PlanState, key: string, version: number, pro
   if (state.status !== "locked" || !state.baselineVersion || version !== state.version)
     throw new DomainError("CONFLICT", "Select the current agreed plan");
   const session = state.payload.sessions.find((s) => s.key === key);
-  if (session?.modality !== "cycle" || !session.prescription.ride)
+  if (session?.modality !== "cycle" || session.alternative || !session.prescription.ride)
     throw new DomainError("VALIDATION", "Agree a structured cycling session first");
   const ride = rideSchema.parse(session.prescription.ride);
   if (providerFtp !== ride.ftpWatts)

@@ -1,4 +1,6 @@
 import "server-only";
+import { sameRide } from "@/domain/calendar-week";
+import { acceptedRide } from "@/domain/cycling";
 import { and, desc, eq, gte, lte, ne, inArray } from "drizzle-orm";
 import { db } from "@/db/client";
 import {
@@ -292,10 +294,39 @@ export async function ingest(tx: Tx, l: Link, items: Incoming[]) {
     const options = (await candidates(tx, l.athleteId, item.day)).filter((o) => o.date === item.day);
     if (
       options.length !== 1 ||
-      options[0].target.version !== d.snapshot.version ||
       options[0].target.planId + "/" + options[0].target.sessionKey !== d.sessionRef
     )
       continue;
+    if (options[0].target.version !== d.snapshot.version) {
+      // A revision to a different session must not break the original ride's receipt.
+      const { planId, version } = options[0].target;
+      const [p] = await tx
+        .select()
+        .from(plans)
+        .where(and(eq(plans.id, planId), eq(plans.athleteId, l.athleteId), eq(plans.version, version)));
+      const [v] = await tx
+        .select()
+        .from(planVersions)
+        .where(
+          and(
+            eq(planVersions.planId, planId),
+            eq(planVersions.version, version),
+            eq(planVersions.athleteId, l.athleteId),
+          ),
+        );
+      if (!p || !v) continue;
+      try {
+        const current = acceptedRide(
+          { ...p, payload: planPayloadSchema.parse(v.payload) },
+          d.snapshot.key,
+          version,
+          d.snapshot.ftpWatts,
+        );
+        if (!sameRide(d.snapshot, current)) continue;
+      } catch {
+        continue;
+      }
+    }
     const [other] = await tx
       .select({ id: rides.id })
       .from(rides)

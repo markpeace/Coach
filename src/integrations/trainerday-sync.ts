@@ -23,7 +23,7 @@ export async function permissions(l: Link) {
       }
     : { enabled: false, active: false };
 }
-async function syncOnce(l: Link, zone: string, automatic = false) {
+export async function syncOnce(l: Link, zone: string, automatic = false) {
   const now = new Date(),
     lease = crypto.randomUUID();
   const [claim] = await db()

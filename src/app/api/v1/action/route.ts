@@ -4,6 +4,7 @@ import { DomainError } from "@/domain/invariants";
 import { hasHouseholdSession, isValidActionKey } from "@/lib/auth";
 import { apiFailure, apiSuccess } from "@/lib/api";
 
+export const maxDuration=100;
 export async function POST(request: Request) {
   try {
     const household = await hasHouseholdSession();
@@ -12,7 +13,7 @@ export async function POST(request: Request) {
     const input = await request.json().catch(() => { throw new DomainError("VALIDATION", "Request body must be valid JSON"); });
     if (input?.operation === "trainerDay" && (!household || request.headers.get("origin") !== origin()))
       throw new DomainError("AUTH", "Use the signed-in Coach profile to manage TrainerDay");
-    const data = await executeOperation(input);
+    const data = await executeOperation(input, household && request.headers.get("origin") === origin());
     return apiSuccess(data);
   } catch (error) { return apiFailure(error); }
 }

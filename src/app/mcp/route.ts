@@ -1,6 +1,7 @@
 import { createCoachMcpHandler } from "@/mcp/server";
 import { MCP_SCOPE, verifyMcpBearer } from "@/lib/mcp-oauth";
 export const runtime="nodejs";
+export const maxDuration=100;
 export const dynamic="force-dynamic";
 const handler=createCoachMcpHandler();
 function unauthorized(origin:string){

@@ -203,6 +203,18 @@ export const tdLinks = pgTable("trainerday_links", {
   grantBox: text("grant_box").notNull(),
   connectedAt: timestamp("connected_at",{withTimezone:true}).notNull().defaultNow(),
 });
+export const tdWeeks = pgTable("trainerday_weeks", {
+  athleteId: uuid("athlete_id").notNull().references(() => tdLinks.athleteId, {onDelete:"cascade"}),
+  scope: text("scope").notNull(),
+  revision: uuid("revision").notNull(),
+  enabled: boolean("enabled").notNull(),
+  planVersion: integer("plan_version").notNull().default(0),
+  generation: uuid("generation").notNull().defaultRandom(),
+  pending: boolean("pending").notNull().default(false),
+  report: jsonb("report").$type<import("../domain/calendar-week").WeekReport>(),
+  changedAt: timestamp("changed_at",{withTimezone:true}).notNull().defaultNow(),
+}, t=>[primaryKey({columns:[t.athleteId,t.scope]})]);
+
 export const tdDeliveries = pgTable("trainerday_deliveries", {
   athleteId: uuid("athlete_id").notNull().references(() => athletes.id,{onDelete:"cascade"}),
   account: text("account").notNull(),
@@ -217,6 +229,9 @@ export const tdDeliveries = pgTable("trainerday_deliveries", {
   issues: jsonb("issues").$type<string[]>().notNull().default([]),
   createdAt: timestamp("created_at",{withTimezone:true}).notNull().defaultNow(),
   checkedAt: timestamp("checked_at",{withTimezone:true}),
+  calendarHash: text("calendar_hash"),
+  pendingChange: jsonb("pending_change").$type<import("../domain/calendar-week").PendingChange>(),
+  retired: boolean("retired").notNull().default(false),
 },t=>[primaryKey({columns:[t.athleteId,t.account,t.sessionRef]}), uniqueIndex("trainerday_event_unique").on(t.account,t.eventId)]);
 
 export const tdSync = pgTable("trainerday_sync", {

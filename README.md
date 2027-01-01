@@ -6,7 +6,7 @@ Each athlete has a distinct identity, goals, training priorities, metrics, locat
 
 ## Current position
 
-Coach 0.9.0 adds [completed TrainerDay rides](docs/architecture/trainerday-preview.md) to the existing calendar connection. Enable ride summaries on the paired profile. Save a ride in TrainerDay and ask Coach “How did I do?” in chat. Review uncertain matches under Profile. Production also checks daily.
+Coach 0.10.0 adds [weekly TrainerDay sync](docs/architecture/trainerday-preview.md). Agree the programme in chat and say “Lock the week and send my rides.” Opt in once under Profile to do this whenever you lock a new week. Agreed edits update the corresponding future rides. Check any exceptions on Plan. Save a ride in TrainerDay and ask Coach “How did I do?” in chat.
 
 **Real-athlete validation**. [Today and quick logging](docs/product/daily-journal.md) share one athlete history with the conversational coach. [Personal stamp trails](docs/product/personal-trails.md) let Coach invent the next clue, draw a keepsake and revisit its story entirely in chat.
 

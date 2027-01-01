@@ -1,6 +1,8 @@
 import "server-only";
+import { calendarAction, defaults } from "./trainerday-weeks";
+import { calendarHash } from "./trainerday-week-ride";
 import { permissions, rideAction } from "./trainerday-sync";
-import { and, eq, ne, desc } from "drizzle-orm";
+import { and, eq, ne, desc, isNull } from "drizzle-orm";
 import { db } from "@/db/client";
 import { athletes, plans, planVersions, workouts, tdLinks, tdDeliveries as sent } from "@/db/schema";
 import { planPayloadSchema, type CoachOperation } from "@/domain/contracts";
@@ -46,8 +48,10 @@ const summary = (r: Receipt) => ({
 
 async function check(receipt: Receipt, access: Access) {
   const ride = receipt.snapshot;
+  if (receipt.pendingChange || receipt.retired) fail("Check this ride through its weekly sync status.");
   if (receipt.status === "rejected") return summary(receipt);
   let issues = ["Delivery uncertain. Check TrainerDay again before making any changes."];
+  let hash = receipt.calendarHash;
   let status = "uncertain",
     eventId = receipt.eventId,
     workoutId = receipt.workoutId;
@@ -59,6 +63,8 @@ async function check(receipt: Receipt, access: Access) {
     if (entries.length === 1) {
       const e = entries[0];
       issues = verify(ride, e, access.ftp);
+      if (hash && calendarHash(e) !== hash) issues.push("TrainerDay event changed");
+      if (!issues.length && !hash) hash = calendarHash(e);
       if (workoutId && e.workoutId !== workoutId) issues.push("Workout identifier changed");
       eventId = e.eventId;
       workoutId = workoutId ?? e.workoutId ?? null;
@@ -72,9 +78,17 @@ async function check(receipt: Receipt, access: Access) {
   }
   const [row] = await db()
     .update(sent)
-    .set({ status, issues, eventId, workoutId, checkedAt: new Date() })
-    .where(eq(sent.receiptId, receipt.receiptId))
+    .set({ status, issues, eventId, workoutId, calendarHash: hash, checkedAt: new Date() })
+    .where(
+      and(
+        eq(sent.receiptId, receipt.receiptId),
+        isNull(sent.pendingChange),
+        eq(sent.retired, false),
+        eq(sent.fingerprint, receipt.fingerprint),
+      ),
+    )
     .returning();
+  if (!row) fail("Receipt changed. Refresh this week.");
   return summary(row);
 }
 
@@ -135,6 +149,8 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     fail("Connect TrainerDay first");
   }
   if (action === "connect") fail("Check the current connection before changing riders");
+  if (["weekStatus", "syncWeek", "setAutoWeeks", "stopWeek", "resolveCalendar"].includes(action))
+    return calendarAction(link, op);
   if (action === "connectRides") return ticket(athleteId, link.revision);
   if (["syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide"].includes(action))
     return rideAction(link, athlete.timezone, op);
@@ -148,7 +164,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     const recent = await db()
       .select()
       .from(sent)
-      .where(and(scoped(link), ne(sent.sessionRef, "test")))
+      .where(and(scoped(link), ne(sent.sessionRef, "test"), eq(sent.retired, false)))
       .orderBy(desc(sent.createdAt))
       .limit(8);
     const base = {
@@ -159,6 +175,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
       profile: athlete.displayName,
       disconnectCode,
       rideSync: await permissions(link),
+      ...(await defaults(link)),
       recent: recent.map(summary),
     };
     try {
@@ -185,6 +202,7 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
     .where(and(scoped(link), eq(sent.sessionRef, ref)));
   const access = await session(link);
   if (prior) {
+    if (prior.pendingChange || prior.retired) fail("Review this ride through weekly sync.");
     if (action === "check") return check(prior, access);
     if (prior.snapshot.version !== target.version)
       fail("A different version or date was already sent. Check the receipt before moving this ride.");

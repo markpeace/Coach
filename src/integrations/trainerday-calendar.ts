@@ -11,13 +11,21 @@ const event = z.object({
   date: z.string(),
   title: z.string().nullish(),
   description: z.string().nullish(),
+  isMarkedAsCompleted: z.boolean().nullish(),
+  isCompleted: z.boolean().nullish(),
+  completed: z.boolean().nullish(),
+  activityId: id.nullish(),
+  note: z.unknown().optional(),
+  isOutdoorWorkout: z.boolean().nullish(),
+  percentOfHR: z.boolean().nullish(),
+  tags: z.unknown().optional(),
   workoutType: z.string().nullish(),
   intensityMetric: z.string().nullish(),
   intensityUnit: z.string().nullish(),
   durationMinutes: z.coerce.number().nullish(),
   workoutBlocks: z.unknown(),
 });
-type Entry = z.infer<typeof event>;
+export type Entry = z.infer<typeof event>;
 const blocks = z.array(
   z.object({
     start: z.number().optional(),
@@ -93,15 +101,25 @@ export function verify(ride: AcceptedRide, e: Entry, ftp: number | null) {
     }),
   ];
 }
-export async function createEvent(headers: Headers, ride: AcceptedRide, marker: string) {
+export async function removeEvent(headers: Headers, eventId: string) {
+  const r = await provider("/api/v2/calendar/events/" + encodeURIComponent(eventId), {
+    method: "DELETE",
+    headers,
+  });
+  return { rejected: [400, 401, 403, 422].includes(r.status) ? r.status : null, eventId };
+}
+export async function createEvent(headers: Headers, ride: AcceptedRide, marker: string, existingId?: string) {
   const { inline, rampChecks } = calendarCandidate(ride);
   if (rampChecks.length) fail("Ramps need a file export");
   inline.embedWorkout.description += " " + marker;
-  const r = await provider("/api/v2/calendar/events", {
-    method: "POST",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({ ...inline, isOutdoorWorkout: false, percentOfHR: false }),
-  });
+  const r = await provider(
+    "/api/v2/calendar/events" + (existingId ? "/" + encodeURIComponent(existingId) : ""),
+    {
+      method: existingId ? "PUT" : "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ ...inline, isOutdoorWorkout: false, percentOfHR: false }),
+    },
+  );
   if ([400, 401, 403, 404, 422].includes(r.status)) return { rejected: r.status, eventId: null };
   const result = r.ok ? z.object({ eventId: id }).safeParse(await r.json().catch(() => null)) : null;
   return { rejected: null, eventId: result?.success ? result.data.eventId : null };

@@ -74,7 +74,7 @@ const commonSession = z.object({
 export const planSessionSchema = z.discriminatedUnion("modality", [
   commonSession.extend({ modality: z.literal("strength"), prescription: z.object({ exercises: z.array(strengthExerciseSchema).min(1).max(30) }) }),
   commonSession.extend({ modality: z.literal("run"), prescription: z.object({ durationMinutes: z.number().positive().optional(), distanceKm: z.number().positive().optional(), intensity: z.string().min(1).max(120), paceOrZone: z.string().max(80).optional(), intervals: z.array(z.string().max(120)).max(30).optional(), strides: z.string().max(120).optional() }) }),
-  commonSession.extend({ modality: z.literal("cycle"), prescription: z.object({ durationMinutes: z.number().positive(), intensity: z.string().min(1).max(120), powerGuidance: z.string().max(120).optional(), zwiftWorkout: z.string().max(160).optional(), ride: rideSchema.optional() }) }).refine(session => {
+  commonSession.extend({ modality: z.literal("cycle"), alternative:z.boolean().optional(), prescription: z.object({ durationMinutes: z.number().positive(), intensity: z.string().min(1).max(120), powerGuidance: z.string().max(120).optional(), zwiftWorkout: z.string().max(160).optional(), ride: rideSchema.optional() }) }).refine(session => {
     const { ride, durationMinutes } = session.prescription;
     return !ride || (durationMinutes === session.durationMinutes && rideSeconds(ride) === durationMinutes * 60);
   }, { message: "The agreed duration must match the structured ride", path: ["prescription", "ride"] }),
@@ -123,7 +123,12 @@ const withIdempotency = z.object({ idempotencyKey: z.string().min(8).max(200) })
 export const operationSchema = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("trainerDay"),
-    action: z.enum(["status", "connect", "disconnect", "preview", "send", "check", "connectRides", "syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide"]),
+    action: z.enum(["status", "connect", "disconnect", "preview", "send", "check", "connectRides", "syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide",
+      "setAutoWeeks", "weekStatus", "syncWeek", "stopWeek", "resolveCalendar"]),
+    week: z.strictObject({planId:uuid,version:z.int().positive()}).optional(),
+    automatic: z.boolean().optional(),
+    accepted: z.literal(true).optional(),
+    resolution: z.enum(["remove","overwrite"]).optional(),
     rideId: uuid.optional(),
     rideVersion: z.int().positive().optional(),
     decision: z.enum(["link","unplanned","ignore","reopen"]).optional(),
@@ -148,8 +153,8 @@ export const operationSchema = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("getPlanningContext"), weekStart: isoDate }).merge(withAthlete),
   z.object({ operation: z.literal("createDraftPlan"), weekStart: isoDate, plan: planPayloadSchema }).merge(withAthlete).merge(withIdempotency),
   z.object({ operation: z.literal("reviseDraftPlan"), planId: uuid, expectedVersion: z.number().int().positive(), plan: planPayloadSchema }).merge(withAthlete).merge(withIdempotency),
-  z.object({ operation: z.literal("lockPlan"), planId: uuid, expectedVersion: z.number().int().positive(), confirmation: z.literal("lock") }).merge(withAthlete).merge(withIdempotency),
-  z.object({ operation: z.literal("adaptPlan"), planId: uuid, expectedVersion: z.number().int().positive(), reason: z.string().min(1).max(500), plan: planPayloadSchema, accepted: z.literal(true) }).merge(withAthlete).merge(withIdempotency),
+  z.object({ operation: z.literal("lockPlan"), planId: uuid, expectedVersion: z.number().int().positive(), confirmation: z.literal("lock"), trainerDay: z.enum(["syncWeek","coachOnly"]).optional() }).merge(withAthlete).merge(withIdempotency),
+  z.object({ operation: z.literal("adaptPlan"), planId: uuid, expectedVersion: z.number().int().positive(), reason: z.string().min(1).max(500), plan: planPayloadSchema, accepted: z.literal(true), trainerDay: z.enum(["syncWeek","coachOnly"]).optional() }).merge(withAthlete).merge(withIdempotency),
   z.object({ operation: z.literal("getPlan"), weekStart: isoDate.optional(), planId: uuid.optional() }).merge(withAthlete),
   z.object({ operation: z.literal("getToday"), date: isoDate }).merge(withAthlete),
   z.object({ operation: z.literal("createExercise"), canonicalName: z.string().min(1).max(120), aliases: z.array(z.string().max(120)).max(20).default([]), category: z.string().min(1).max(80), equipment: z.string().max(80).optional() }).merge(withAthlete).merge(withIdempotency),

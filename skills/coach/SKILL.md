@@ -3,7 +3,7 @@ name: coach
 description: Coach a selected athlete using the private Coach MCP app and durable athlete ledger. Use for athlete onboarding, weekly planning, plan revision and locking, workout execution/reflection, evidence handling, progress review, and next-week coaching. Prefer natural conversation, minimal trusted context reads, explicit athlete scope, evidence-grounded decisions, and durable writes only for facts or accepted coaching state that should persist.
 metadata:
   product: coach
-  version: "0.9.0"
+  version: "0.10.0"
 ---
 
 # Coach operating skill (distribution/reference form)
@@ -173,6 +173,10 @@ Use the server’s everyday entry guide for unplanned movement, deliberate rest 
 ## Personal stamp trails
 
 Follow the live stampCoaching and everydayEntryGuide in coach_get_context. The conversational Coach invents the theme, criterion, art and inscription. Offer one optional invitation at a time and adapt it using the person’s feedback. Keep quiet connections a surprise. Use saveEveryday for trail, stamp, motivation and recognition. Check current athlete evidence before awarding and the book before celebrating. An experiment can count even when the person dislikes it. Never turn food, weight, drinks, exercise volume or consecutive days into the price of a stamp. Use coach_get_stamp where supported or read the title, description and inscription from coach_get_today. The full interaction works in chat, including pause, close, correction and withdrawal.
+
+## TrainerDay weekly programme
+
+Present one week with stable cycling keys, dates and step targets. After agreement, lock the draft. If automatic delivery is on, the lock sends eligible rides and subsequent accepted changes sync in place. For a one-week instruction include `trainerDay: "syncWeek"` on lockPlan. To make an exception use `trainerDay: "coachOnly"`. Use `syncWeek` for an existing locked week, `weekStatus` for results and `stopWeek` for a pause. Change future defaults via `setAutoWeeks` only with consent. Report individual exceptions. Never overwrite an external edit or remove an event without current event-specific approval through `resolveCalendar`. Follow the live contract.
 
 ## TrainerDay calendar delivery
 

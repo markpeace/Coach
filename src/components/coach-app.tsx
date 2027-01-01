@@ -991,7 +991,7 @@ function PlanView({
       "Draft week created",
     );
   }
-  async function lock() {
+  async function lock(trainerDay?: "syncWeek"|"coachOnly") {
     await run(
       () =>
         action({
@@ -1000,6 +1000,7 @@ function PlanView({
           planId: data.plan.id,
           expectedVersion: data.plan.version,
           confirmation: "lock",
+          trainerDay,
           idempotencyKey: idk("lock-plan"),
         }),
       "Week locked. This version is now the accepted baseline.",
@@ -1155,14 +1156,17 @@ function PlanView({
                   </p>
                 </div>
                 {plan.status === "draft" && (
-                  <button className="button" onClick={lock} disabled={busy}>
-                    Lock week
-                  </button>
+                  data.calendarConnected && current.sessions.some((s:PlanSession)=>s.modality==="cycle"&&s.prescription.ride) ?
+                  <div className="row">
+                    <button className="button" onClick={()=>lock("syncWeek")} disabled={busy}>Lock and sync rides</button>
+                    <button className="button secondary" onClick={()=>lock("coachOnly")} disabled={busy}>Lock in Coach only</button>
+                  </div> :
+                  <button className="button" onClick={()=>lock()} disabled={busy}>Lock week</button>
                 )}
               </div>
               <p>{current.rationale}</p>
-              {plan.status==="locked" && current.sessions.some((s: PlanSession)=>s.modality==="cycle"&&s.prescription.ride) && (
-                <TrainerDayPanel key={[athleteId,plan.id,plan.version].join("/")} athleteId={athleteId} call={action}
+              {plan.status==="locked" && (data.calendarTracked||current.sessions.some((s:PlanSession)=>s.modality==="cycle"&&s.prescription.ride)) && (
+                <TrainerDayPanel key={[athleteId,plan.id,plan.version].join("/")} athleteId={athleteId} call={action} week={{planId:plan.id,version:plan.version}}
                   rides={current.sessions.filter((s: PlanSession)=>s.modality==="cycle"&&s.prescription.ride).map((s:PlanSession)=>({
                     label:s.date+" · "+s.title,target:{type:"plan",planId:plan.id,version:plan.version,sessionKey:s.key}
                   }))} />

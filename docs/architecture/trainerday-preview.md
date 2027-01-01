@@ -1,6 +1,6 @@
 # TrainerDay calendar delivery and ride return in Coach
 
-**1 January 2027 | CCH-60 to CCH-65 | 0.9.0**
+**1 January 2027 | CCH-60 to CCH-67 | 0.10.0**
 
 Coach owns the agreed programme. One authorised TrainerDay calendar event is the delivery of an instruction. It never creates an actual, a diary entry, a stamp or a completed session. A successful readback verifies only what the calendar exposed. Phone playback needs a separate check.
 
@@ -10,7 +10,7 @@ Coach owns the agreed programme. One authorised TrainerDay calendar event is the
 | --- | --- |
 | Account registration | Use independent development OAuth registrations for Coach and Coach Preview on the existing Pro account. Each has its own pinned callback and separate grants. This is a single-rider rollout. TrainerDay lists these apps as unreviewed, with a ten-user limit. |
 | Identity | `athlete:read` for pairing and an FTP check. Compare the provider user and rider on every operation. Only a fingerprint, an encrypted grant and a minimal identity snapshot persist. Never expose a token in a tool result. |
-| Calendar | `calendar:read` and `calendar:write`. Check the requested local date, send the accepted ride once, compare the event. Keep only the sent prescription, receipt and differences. Other event details stay out of chat and storage. No calendar replacement, deletion or scheduled sync. |
+| Calendar | `calendar:read` and `calendar:write`. Check the requested local date, send the accepted ride once, compare the event. Keep only the sent prescription, receipt and differences. Other event details stay out of chat and storage. Update the exact owned event in place. Removing one requires separate event-specific confirmation. |
 | Results | Optional `activities:read` on the same pairing. Retrieve only the native v2 activity list. Persist limited Coach summaries, a one-way identifier for deduplication, the actual day, start and link decision. No activity names, raw samples, files, GPS, routes, uploads or third-party imports. |
 | Coaching | Share only rider-approved summary measures by date and the comparison with the Coach plan. The published privacy notice describes summaries for AI connections. It does not expressly settle bespoke downstream use for every client. This is a limited personal pilot with a residual terms question. Keep file and interval analysis disabled. Do not expand to other users or richer disclosure without clarification. |
 | Other sources | No Strava dependency. Exclude third-party imports. Continue to accept direct rider feedback in Coach. |
@@ -24,9 +24,41 @@ The athlete profile and the existing `coach_write` tool call the same domain ser
 For a planned session, use a locked current cycling prescription with a structured ride. Groups contain repeated steps at percentages of FTP and cues specific to a pass, step and offset in seconds. The group and session durations must agree. No conversion from loose text. The original and adapted plans remain in plan_versions. Only the delivered version is copied into the receipt.
 
 1. Use `preview` with `target: {type:"plan", planId, sessionKey, version}`. The former trial path has been retired and old test receipts are excluded. Review identity, local day, FTP, duration, effort changes, cadence and cues. A directional ramp offers a ZWO download because min and max cannot prove direction.
-2. Once the rider agrees, use `send` with exactly that target and returned confirm value. The fingerprint binds the connection revision, session and prescription. Recheck the account, plan, exercise status and calendar. A durable unique reservation precedes the single POST. A later delivery of a different revision is blocked. No live moves in this increment.
+2. Once the rider agrees, use `send` with exactly that target and returned confirm value. The fingerprint binds the connection revision, session and prescription. Recheck the account, plan, exercise status and calendar. A durable unique reservation precedes the single POST. A different revision must go through weekly reconciliation. A single send never creates a second event to replace the first.
 3. Use `check` on ambiguous responses. The same event ID or unique Coach marker must identify the event. Recheck date, title, FTP, step timing, ERG, power, cadence and cue positions. Any discrepancy remains visible. A missing event stays uncertain. Never retry by creating another ride. A definite rejection requires investigation before releasing a reservation.
 4. On the next real ride, compare date, title and duration on the iPhone. Pair the Tacx as controllable and check live heart rate from the watch. Compare the changes in effort, cadence and timed prompts with the agreed session. Record omissions separately. Save and let TrainerDay finish uploading before asking Coach about the result.
+
+## Agreeing the week in chat
+
+The plan in Coach remains authoritative. A weekly agreement covers the cycling dates, duration, effort, cadence and cues. Give each session a stable key and retain it when rescheduling or editing. Use structured, steady ERG steps. A directional ramp needs the file fallback or an agreed revision. Keep substitutes out of the final list or explicitly mark an unused cycling option `alternative: true`.
+
+| Rider action | Coach action |
+| --- | --- |
+| “Happy with that week. Send the rides.” | Lock the exact draft with `trainerDay: "syncWeek"`. A single call records the baseline, sends eligible rides and enrols this week for accepted changes. |
+| “Do that every week.” | For the linked profile use `trainerDay` action `setAutoWeeks` with `automatic: true`, `accepted: true` and `confirm` equal to the current `weekCode` from `status`. This applies to future locks. The setting starts off for every new connection. |
+| “Keep this one in Coach.” | Use `trainerDay: "coachOnly"` on lock or adaptation. No calendar change. On adaptation this stops further sync for this week. |
+| “Move the ride to Thursday.” | Once agreed, call `adaptPlan` with the current version and same session key. A tracked week sends just the changed or outstanding rides. Started sessions stay fixed. |
+| “Where are we with the week?” | Use `weekStatus` with `week: {planId,version}`. State when the report was checked. Use `syncWeek` with the week and `accepted: true` to enrol an already locked week or retry unresolved deliveries. |
+| “Leave the calendar alone.” | `stopWeek` with the week and acceptance stops just that week. Turning off `setAutoWeeks` stops future locks and all enrolled weeks. Both preserve existing events. |
+| “Yes, remove that ride.” | After reviewing the specific event, use `resolveCalendar` with the current week, `accepted: true`, exact plan target and the returned row’s `resolution` and `confirm`. This also supports an explicitly approved replacement of a TrainerDay edit. |
+
+Review dates and exceptions in **Plan**. **Profile** controls the default. The existing MCP and signed-in web app share the same service. The historical Action API cannot enrol, configure or publish weeks. A fresh pairing invalidates the prior connection’s authority.
+
+### Delivery guarantees and limits
+
+A weekly send is a single user decision. The provider accepts individual writes. Coach records each outcome and holds the accepted week even if the network fails. Lock and adaptation record the sync request with the plan transaction. A daily recovery check can resume an interrupted request. A stale generation, revoked pairing or conflicting plan stops the job. Every mutation reserves the session before crossing the network boundary. An unknown outcome triggers readback, never an unconditional second creation.
+
+Use the [TrainerDay v2 API reference](https://api.trainerday.com/api-explorer/) for POST, PUT and DELETE. Check both the old and new calendar date for a move. Compare the event identifier, Coach marker, previous content fingerprint and delivered structure. Do not send an invented workout to replace a missing event. Preserve past, started and closed sessions. Check reported completion and any matching activity evidence before changing an event. A same-day edit also requires a successful, fresh result check. The provider may omit completion information and has no documented atomic conditional update. A provider edit made between the last read and the write can race with delivery. Review any discrepancy.
+
+Externally changed events stay put unless the rider explicitly confirms restoration. A removal from Coach prompts review of that particular event. Neither the weekly default nor a routine adaptation authorises a delete. Changes made solely in TrainerDay never rewrite Coach. An accepted Coach change, an explicit sync or an interrupted-job recovery triggers comparison. No continuous two-way mirroring is assumed.
+
+### Weekly acceptance
+
+1. Use the disposable provider to lock two structured rides alongside another sport. Reject the second send once. Check the first arrives once and only the second is retried. Repeat the same instruction.
+2. Change an unrelated plan detail. Expect no external write. Move one session and revise the other. Inspect the same event identifiers, dates, power, cadence and prompts.
+3. Simulate lost replies, failed readback, simultaneous requests, stale revisions and disconnection. Verify the calendar before any retry.
+4. Edit an event outside Coach. Confirm the review and test both declining and explicitly restoring it. Preserve a completed event. Remove one future ride from the plan and verify deletion only after the second decision.
+5. For the first real agreed week, compare the phone calendar with the report after locking and again after an ordinary agreed change. A live send requires a genuine programme agreement.
 
 ## After a ride
 
@@ -63,3 +95,5 @@ Before 0005 take a named recovery copy on the intended Neon database. Use a manu
 Local checks use PGlite and a fake provider. Run `npm run lint`, `npm run typecheck`, `npm test -- --maxWorkers=1 --hookTimeout=60000`, `npm run gpt:verify` and `npm run build`. Tests cover wrong browsers, replay, refresh, wrong rider, stale FTP, locked plans, ramp fallback, duplicate attempts, loss of a response after commit, altered cues, isolation, revocation and a separate fictional return exercise. Recheck legacy plans, switching profiles, MCP discovery, generic progress and the historical GPT package. Provider-side revocation, expiry after six hours, rate limits, device execution and movement of a real event remain independent checks.
 
 For 0006 repeat the recovery-copy and continuity checks for each database immediately before applying the additive column, two tables and index. Expect seven recorded migrations and 22 public tables. Keep the previous deployment available. Configure a high-entropy sensitive `CRON_SECRET` in Production only, then deploy the verified Git revision. Missing or wrong cron credentials must return 401. Check the schedule on the deployed project and the next successful pull on Profile. For rollback pause retrieval and restore the prior build, leaving the schema in place. Keep the prior grant or reauthorise calendar access if necessary. Never restore an entire ledger to correct a single result.
+
+For 0007 create a named recovery copy on the correct database immediately before changing it, using the same fallback as 0005. Add the weekly settings and request table and three compatible receipt fields. Verify eight migrations, 23 tables, unchanged original records and the athlete, plan, activity and workout relationships. Restore the earlier build for rollback and leave the additive schema in place. Stop weekly sync before rollback. Never reverse an actual calendar change by restoring the athlete database.

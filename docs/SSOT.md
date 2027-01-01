@@ -21,7 +21,7 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 
 ## Current durable product memory
 
-- [TrainerDay delivery and ride return](architecture/trainerday-preview.md) covers consent, scheduling, receipt checks, native summary retrieval, correction and debrief. A calendar event alone never counts as exercise.
+- [TrainerDay delivery and ride return](architecture/trainerday-preview.md) covers weekly consent, locking and syncing rides together, accepted changes, conflict review, provider verification, native summary retrieval, correction and debrief. A calendar event alone never counts as exercise.
 
 - [Personal stamp trails](product/personal-trails.md) covers conversational authorship, evidence, illustrations, correction and withdrawal in Coach 0.7.0. It supersedes the computed awards from 0.6.
 - [Daily journal](product/daily-journal.md) covers Today, quick logging, the shared entry model and real-use questions.

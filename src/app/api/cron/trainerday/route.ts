@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { enabled, production } from "@/integrations/trainerday-oauth";
+import { recoverInterrupted } from "@/integrations/trainerday-weeks";
 import { daily } from "@/integrations/trainerday-sync";
 export const dynamic = "force-dynamic";
 export const maxDuration = 100;
@@ -18,7 +19,8 @@ export async function GET(req: Request) {
     return new Response(null, { status: 401 });
   try {
     const totals = await daily();
-    return Response.json(totals, {
+    const resumedWeeks=await recoverInterrupted();
+    return Response.json({...totals,resumedWeeks}, {
       status: totals.failed ? 503 : 200,
       headers: { "Cache-Control": "no-store" },
     });

@@ -473,7 +473,7 @@ it.each(["production", "preview"])(
       const cron = (key: string) =>
         GET(new Request(base + "/api/cron/trainerday", { headers: { authorization: "Bearer " + key } }));
       expect((await cron("no")).status).toBe(401);
-      vi.setSystemTime(new Date(Date.now()+200000));
+      vi.setSystemTime(new Date(Date.now() + 200000));
       expect((await cron("e".repeat(30))).status).toBe(prod ? 200 : 401);
       activityFailure = true;
       const failure = await pull();
@@ -521,3 +521,257 @@ it.each(["production", "preview"])(
   },
   60000,
 );
+it("keeps an agreed week in sync through chat, preserving edits and requiring explicit removal", async () => {
+  const client = localClient();
+  await client("coach_get_context", {});
+  const write = (args: Record<string, unknown>) =>
+    client("coach_write", { idempotencyKey: crypto.randomUUID(), ...args });
+  const { activate, begin, exchange } = await import("@/integrations/trainerday-oauth");
+  const { id: athleteId } = await write({
+    operation: "createAthlete",
+    name: "Week fixture",
+    displayName: "Week fixture",
+    timezone: "Europe/London",
+  });
+  const td = (action: string, extra: Record<string, unknown> = {}) =>
+    write({ operation: "trainerDay", athleteId, action, ...extra });
+  const events = new Map<
+    string,
+    { eventId: string; date: string; title: string; description: string; isMarkedAsCompleted?: boolean }
+  >();
+  const changes: string[] = [];
+  let reject = true,
+    unclear = false,
+    loseRead = false;
+  const plan = draft().payload;
+  const a = plan.sessions[0];
+  a.date = "2099-02-03";
+  if (a.modality !== "cycle") throw Error();
+  for (const g of a.prescription.ride!.groups) for (const s of g.steps) delete s.endPct;
+  const b = { ...structuredClone(a), date: "2099-02-05", key: "hills", title: "Short hills" };
+  plan.sessions.push(b, {
+    ...a,
+    key: "run",
+    date: "2099-02-04",
+    modality: "run",
+    prescription: { intensity: "easy" },
+  });
+  try {
+    for (const [k, v] of Object.entries({
+      VERCEL_ENV: "production",
+      COACH_RUNTIME_ENV: "production",
+      VERCEL_GIT_COMMIT_REF: "main",
+      TRAINERDAY_CLIENT_ID: "test",
+      TRAINERDAY_CLIENT_SECRET: "example",
+      SESSION_SECRET: "x".repeat(42),
+      GPT_ACTION_API_KEY: "y".repeat(35),
+      DATABASE_URL: "postgresql://localhost/synthetic",
+      HOUSEHOLD_PASSPHRASE: "fictional",
+    }))
+      vi.stubEnv(k, v);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string, init: RequestInit) => {
+        const url = new URL(input);
+        if (url.host !== "api.trainerday.com") throw Error("Wrong host");
+        if (url.pathname === "/oauth/token")
+          return Response.json({ access_token: "a", refresh_token: "b", expires_in: 3600 });
+        if (url.pathname === "/api/v1/athlete")
+          return Response.json({ userId: 191, athleteId: 2, ftp: 200, username: "Fiction" });
+        if (url.pathname === "/api/v2/calendar") {
+          if (loseRead) {
+            loseRead = false;
+            throw Error("read unavailable");
+          }
+          return Response.json(
+            [...events.values()].filter((e) => e.date === url.searchParams.get("startDate")),
+          );
+        }
+        if (url.pathname === "/oauth/token/revoke") return Response.json({});
+        if (!url.pathname.startsWith("/api/v2/calendar/events")) throw Error("Unexpected route");
+        const id = init.method === "POST" ? "ride" + changes.length : url.pathname.split("/").at(-1)!;
+        changes.push(init.method + " " + id);
+        if (init.method === "DELETE") {
+          events.delete(id);
+          throw Error("Lost delete reply");
+        }
+        if (init.method === "PUT" && !events.has(id)) return new Response(null, { status: 404 });
+        const { calendarDate, embedWorkout } = JSON.parse(String(init.body));
+        if (embedWorkout.title === b.title && reject) {
+          reject = false;
+          return new Response(null, { status: 422 });
+        }
+        const e = {
+          ...embedWorkout,
+          eventId: id,
+          date: calendarDate,
+          workoutId: 123,
+          intensityMetric: "percentOfFtp",
+        };
+        events.set(id, e);
+        if (unclear) {
+          loseRead = true;
+          unclear = false;
+        }
+        throw Error("Lost provider write reply");
+      }),
+    );
+    const t = new URL((await td("connect")).connectUrl).searchParams.get("ticket")!;
+    const auth = await begin(t, "proof");
+    const pair = await exchange(auth.searchParams.get("state")!, "proof", "code");
+    await activate(pair.next, "proof");
+    const old = await td("status");
+    expect(old.automatic).toBe(false);
+    const create = (weekStart: string) => write({ operation: "createDraftPlan", athleteId, weekStart, plan });
+    const { id: planId } = await create("2099-02-02");
+    let version = 1;
+    const week = () => ({ planId, version });
+    const sync = () => td("syncWeek", { week: week(), accepted: true });
+    const adapt = async () => {
+      const v = await write({
+        operation: "adaptPlan",
+        athleteId,
+        planId,
+        expectedVersion: version,
+        accepted: true,
+        plan,
+        reason: "Agreed update",
+      });
+      version = v.version;
+      return v.trainerDay;
+    };
+    const resolve = (r: { key: string; resolution: string; confirm: string }) =>
+      td("resolveCalendar", {
+        week: week(),
+        target: { type: "plan", ...week(), sessionKey: r.key },
+        resolution: r.resolution,
+        confirm: r.confirm,
+        accepted: true,
+      });
+    await expect(sync()).rejects.toThrow();
+    expect(changes).toHaveLength(0);
+    const lock = {
+      operation: "lockPlan",
+      athleteId,
+      planId,
+      expectedVersion: 1,
+      confirmation: "lock",
+      trainerDay: "syncWeek",
+      idempotencyKey: crypto.randomUUID(),
+    };
+    const locked = await write(lock);
+    expect(locked.trainerDay.rows.map((r: { status: string }) => r.status)).toEqual(["sent", "failed"]);
+    expect((await write(lock)).trainerDay).toEqual(locked.trainerDay);
+    expect(events.size).toBe(1);
+    await sync();
+    expect(changes).toEqual(["POST ride0", "POST ride1", "POST ride2"]);
+    await sync();
+    expect(changes).toHaveLength(3);
+    plan.rationale = "A new strength priority";
+    await adapt();
+    expect(changes).toHaveLength(3);
+    a.date = "2099-02-06";
+    b.prescription.ride!.groups[0].steps[0].startPct = 51;
+    const moved = await adapt();
+    expect(moved.rows.map((r: { status: string }) => r.status)).toEqual(["updated", "updated"]);
+    expect(changes.slice(-2)).toEqual(["PUT ride0", "PUT ride2"]);
+    expect(events.get("ride0")?.date).toBe(a.date);
+    expect(events.size).toBe(2);
+    await expect(td("syncWeek", { accepted: true, week: { planId, version: 1 } })).rejects.toThrow();
+    events.get("ride2")!.title = "A provider edit";
+    b.title = "New agreed hills";
+    const conflict = (await adapt()).rows.find((r: { key: string }) => r.key === b.key);
+    expect(conflict.resolution).toBe("overwrite");
+    expect(events.get("ride2")?.title).toBe("A provider edit");
+    await expect(resolve({ ...conflict, confirm: "invalid" })).rejects.toThrow();
+    await resolve(conflict);
+    expect(events.get("ride2")?.title).toBe(b.title);
+    unclear = true;
+    b.date = "2099-02-07";
+    expect((await adapt()).rows[1].status).toBe("uncertain");
+    const count = changes.length;
+    await sync();
+    expect(changes).toHaveLength(count);
+    expect(events.get("ride2")?.date).toBe(b.date);
+    events.get("ride0")!.isMarkedAsCompleted = true;
+    a.date = "2099-02-08";
+    plan.sessions = plan.sessions.filter((s) => s.key !== b.key);
+    const removed = await adapt();
+    expect(removed.rows[0].status).toBe("skipped");
+    expect(removed.rows[1].resolution).toBe("remove");
+    expect(events.size).toBe(2);
+    await resolve(removed.rows[1]);
+    expect(events.size).toBe(1);
+    expect(events.get("ride0")?.date).toBe("2099-02-06");
+    await sync();
+    expect(changes.filter((v) => v.startsWith("DELETE"))).toEqual(["DELETE ride2"]);
+    await td("stopWeek", { week: week(), accepted: true });
+    expect((await td("weekStatus", { week: week() })).tracking).toBe(false);
+    expect(await adapt()).toBeUndefined();
+    await expect(td("setAutoWeeks", { automatic: true, accepted: true, confirm: "bad" })).rejects.toThrow();
+    await td("setAutoWeeks", { automatic: true, accepted: true, confirm: old.weekCode });
+    a.date = "2099-02-11";
+    const alternative = {
+      ...structuredClone(a),
+      date: "2099-02-12",
+      key: "backup",
+      title: "Reserve ride",
+      alternative: true,
+    };
+    const ramp = { ...structuredClone(a), date: "2099-02-13", key: "ramp", title: "Directional ramp" };
+    ramp.prescription.ride!.groups[0].steps[0].endPct = 88;
+    plan.sessions = [a, alternative, ramp];
+    const later = await create("2099-02-09");
+    const common = {
+      operation: "lockPlan",
+      athleteId,
+      planId: later.id,
+      expectedVersion: 1,
+      confirmation: "lock",
+    };
+    await Promise.allSettled([write(common), write(common)]);
+    expect(events.size).toBe(2);
+    const future = { planId: later.id, version: 1 };
+    const autoReport = await td("weekStatus", { week: future });
+    expect(autoReport.tracking).toBe(true);
+    expect(autoReport.report.rows.map((r: { status: string }) => r.status)).toEqual([
+      "sent",
+      "skipped",
+      "review",
+    ]);
+    const calls = changes.length;
+    await Promise.allSettled([
+      td("syncWeek", { week: future, accepted: true }),
+      td("syncWeek", { week: future, accepted: true }),
+    ]);
+    expect(changes).toHaveLength(calls);
+    const firstEvent = [...events.values()].find((e) => e.date === a.date)!;
+    events.delete(firstEvent.eventId);
+    const missing = await td("syncWeek", { week: future, accepted: true });
+    expect(missing.report.rows[0].status).toBe("review");
+    expect(changes).toHaveLength(calls);
+    events.set(firstEvent.eventId, firstEvent);
+    await write({
+      operation: "startWorkout",
+      athleteId,
+      planId: later.id,
+      sessionKey: a.key,
+      expectedPlanVersion: 1,
+    });
+    expect((await td("syncWeek", { week: future, accepted: true })).report.rows[0].status).toBe("skipped");
+    a.date = "2099-02-18";
+    plan.sessions = [a];
+    const exception = await create("2099-02-16");
+    const solo = await write({ ...common, planId: exception.id, trainerDay: "coachOnly" });
+    expect(solo.trainerDay).toBeUndefined();
+    expect(changes).toHaveLength(calls);
+    const status = await td("status");
+    await td("setAutoWeeks", { automatic: false, accepted: true, confirm: status.weekCode });
+    expect((await td("weekStatus", { week: future })).tracking).toBe(false);
+    await td("disconnect", { confirm: status.disconnectCode });
+    await expect(td("syncWeek", { week: future, accepted: true })).rejects.toThrow();
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  }
+}, 90000);

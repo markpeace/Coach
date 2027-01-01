@@ -12,6 +12,7 @@ export async function GET() {
     await db().execute(sql`select athlete_id,item_key,version,on_date,payload from everyday_records limit 0`);
     if (enabled()) {
       await db().execute(sql`select s.athlete_id,s.lease,r.day,r.result,a.upgrade_revision from trainerday_sync s left join trainerday_rides r using(athlete_id) left join trainerday_auth a using(athlete_id) limit 0`);
+      await db().execute(sql`select w.scope,w.pending,w.plan_version,d.pending_change,d.calendar_hash,d.retired from trainerday_weeks w left join trainerday_deliveries d using(athlete_id) limit 0`);
       await db().execute(sql`select l.athlete_id, a.phase, d.status from trainerday_links l left join trainerday_auth a using(athlete_id) left join trainerday_deliveries d on l.athlete_id=d.athlete_id limit 0`);
     }
     return apiSuccess({
@@ -20,6 +21,7 @@ export async function GET() {
       version: COACH_MCP_SERVER_VERSION,
       trainerDayConfigured: enabled(),
       rideRetrieval: enabled(),
+      weeklyCalendarSync: enabled(),
       dailyRideCheckConfigured: enabled() && process.env.VERCEL_ENV==="production" && (process.env.CRON_SECRET?.length??0)>=24,
       journal: true,
       trails: true,
