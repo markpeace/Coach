@@ -176,6 +176,7 @@ it.each(["production", "preview"])(
     const ref = prod ? "main" : "preview/coach-mvp-owner";
     const otherEnv = prod ? "preview" : "production";
     const activities: Record<string, unknown>[] = [];
+    let downloads = 0;
     let activityFailure = false,
       failPage = false;
     const events: Array<{ date: string; workoutBlocks: { segments: { notes: unknown[] }[] }[] }> = [];
@@ -208,6 +209,23 @@ it.each(["production", "preview"])(
           }
           if (url.pathname === "/api/v1/athlete")
             return Response.json({ userId: account, athleteId: 23, username: "Test cycle", ftp });
+          if (url.pathname.endsWith("/fit")) return new Response(null, { status: 404 });
+          if (url.pathname.endsWith("/tcx")) {
+            downloads++;
+            const src = activities.find((a) => url.pathname.includes(String(a.id)))!;
+            const start = Date.parse(String(src.startDateUTC));
+            const xml =
+              "<Activity><Lap><Track>" +
+              Array.from(
+                { length: 180 },
+                (_, i) =>
+                  "<Trackpoint><Time>" +
+                  new Date(start + i * 1000).toISOString() +
+                  "</Time><HeartRateBpm><Value>123</Value></HeartRateBpm><Cadence>86</Cadence><Watts>121</Watts></Trackpoint>",
+              ).join("") +
+              "</Track></Lap></Activity>";
+            return new Response(xml);
+          }
           if (url.pathname === "/api/v2/activities") {
             expect(init.method ?? "GET").toBe("GET");
             if (activityFailure) return new Response(null, { status: 429 });
@@ -413,6 +431,54 @@ it.each(["production", "preview"])(
       });
       expect(progress.rideResults).toHaveLength(1);
       expect(progress.modality.find((m: { kind: string }) => m.kind === "cycle").workouts).toHaveLength(1);
+      expect(downloads).toBe(0);
+      const focus = {
+        rideId: edited.rideId,
+        rideVersion: edited.rideVersion,
+        accepted: true,
+        detailVersion: 0,
+      };
+      const beforeDetail = (await today()).workout;
+      await expect(td("enrichRide", { ...focus, accepted: undefined })).rejects.toThrow();
+      await expect(td("rideDetail", { ...focus, athleteId: other })).rejects.toThrow();
+      expect((await td("enrichRide", focus)).saved).toBe(true);
+      expect((await td("enrichRide", focus)).alreadySaved).toBe(true);
+      expect(downloads).toBe(1);
+      expect(
+        (
+          await td("rideDetail", { ...focus, query: { view: "samples", start: 34, end: 37 } })
+        ).data.rows[0].slice(0, 4),
+      ).toEqual([34, 123, 121, 86]);
+      expect(
+        (await td("rideDetail", { ...focus, query: { view: "intervals", interval: 1 } })).data.steps,
+      ).toHaveLength(1);
+      const context = {
+        ...focus,
+        detailVersion: 1,
+        annotations: [{ kind: "interruption", note: "Bell", start: 36, end: 40 }],
+      };
+      expect((await td("rideContext", context)).saved).toBe(true);
+      await expect(td("rideContext", context)).rejects.toThrow();
+      expect((await td("rideDetail", focus)).annotations[0].note).toBe("Bell");
+      expect(
+        (await td("rideTrends", { query: { from: "2099-01-01", to: "2099-01-13" } })).rows[0].priorDayUnits,
+      ).toBeNull();
+      expect((await today()).workout).toEqual(beforeDetail);
+      expect((await td("forgetDetail", { ...focus, detailVersion: 2 })).removed).toBe(true);
+      expect((await td("rideDetail", focus)).available).toBe(false);
+      expect(
+        (
+          await td("setRideDetail", {
+            accepted: true,
+            detailEnabled: true,
+            detailVersion: 0,
+            zones: { hr: [100, 140] },
+          })
+        ).detailEnabled,
+      ).toBe(true);
+      await pg.query("UPDATE trainerday_sync SET detail_since='2099-01-01' WHERE athlete_id=$1", [athleteId]);
+      await pull();
+      expect(downloads).toBe(1);
       const second = {
         ...record,
         id: crypto.randomUUID(),
@@ -441,6 +507,9 @@ it.each(["production", "preview"])(
       expect((await client("coach_get_today", { athleteId, date: extra.date })).rideResults[0].decision).toBe(
         "unplanned",
       );
+      await pull();
+      expect(downloads).toBe(2);
+      expect((await td("rideDetail", { rideId: extra.rideId })).available).toBe(true);
       const reopened = (await decide(extra, "reopen")).results[0];
       await decide(reopened, "ignore");
       expect((await pull()).results.find((r: typeof item) => r.rideId === item.rideId).decision).toBe(

@@ -235,6 +235,9 @@ export const tdDeliveries = pgTable("trainerday_deliveries", {
 },t=>[primaryKey({columns:[t.athleteId,t.account,t.sessionRef]}), uniqueIndex("trainerday_event_unique").on(t.account,t.eventId)]);
 
 export const tdSync = pgTable("trainerday_sync", {
+  detailSince: timestamp("detail_since",{withTimezone:true}),
+  detailRevision: integer("detail_revision").notNull().default(0),
+  detailZones: jsonb("detail_zones").$type<import("@/cycling/model").Zones>().notNull().default({}),
   athleteId: uuid("athlete_id").primaryKey().references(() => tdLinks.athleteId, {onDelete:"cascade"}),
   revision: uuid("revision").notNull(),
   active: boolean("active").notNull().default(true),
@@ -303,3 +306,15 @@ export const stravaHistory = pgTable("strava_history", {
   seenIn: uuid("seen_in").notNull(),
 },t=>[uniqueIndex("strava_history_athlete_id_source_key_key").on(t.athleteId,t.sourceKey),
   index("strava_history_date").on(t.athleteId,t.day,t.startedAt,t.id)]);
+
+export const cyclingStreams=pgTable('cycling_streams',{
+  rideId:uuid('ride_id').primaryKey(),
+  athleteId:uuid('athlete_id').notNull(),
+  version:integer('version').notNull().default(1),
+  startAt:timestamp('start_at',{withTimezone:true}).notNull(),
+  capturedAt:timestamp('captured_at',{withTimezone:true}).notNull().defaultNow(),
+  info:jsonb('info').$type<import('@/cycling/model').TraceInfo>(),
+  packed:text('packed'),
+  notes:jsonb('notes').$type<import('@/cycling/model').Annotation[]>().notNull().default([]),
+  issue:text('issue'),
+});

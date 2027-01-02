@@ -6,6 +6,8 @@ Each athlete has a distinct identity, goals, training priorities, metrics, locat
 
 ## Current position
 
+Coach 0.12.0 adds [cycling recordings and recovery](docs/architecture/cycling-analysis.md) for the private TrainerDay pilot. Under Profile choose whether to keep readings for new rides. Ask Coach to enrich an existing ride, show the final minute or compare recoveries. For integration work see the Coach project **Post-MVP: Automated training evidence and integrations** in Linear.
+
 Coach 0.11.0 adds an opt-in [Strava history and session review](docs/architecture/strava-history.md) for a personal trial. Profile shows the connection, import coverage and sensor intervals. After connecting, ask “What else did I do last week?” or “How did my heart rate change on that ride?” The ordinary API restricts retention and prohibits AI use. No access or import happens by installing this release.
 
 Coach 0.10.0 adds [weekly TrainerDay sync](docs/architecture/trainerday-preview.md). Agree the programme in chat and say “Lock the week and send my rides.” Opt in once under Profile to do this whenever you lock a new week. Agreed edits update the corresponding future rides. Check any exceptions on Plan. Save a ride in TrainerDay and ask Coach “How did I do?” in chat.
@@ -36,7 +38,7 @@ MVP v1 established that a persistent AI trainer is useful enough in real use to 
 
 Linear team: **Coach**.
 
-The current expansion is [Everyday coaching that learns](https://linear.app/learnsomestuff/project/everyday-coaching-that-learns-9297bfae8189). [Scope and implementation](docs/product/everyday-coaching.md) and [verification and owner review](docs/operations/everyday-verification.md) cover CCH-41 to CCH-51. MVP v2 continues to supply real-use evidence.
+The everyday coaching pathway is [Everyday coaching that learns](https://linear.app/learnsomestuff/project/everyday-coaching-that-learns-9297bfae8189). [Scope and implementation](docs/product/everyday-coaching.md) and [verification and owner review](docs/operations/everyday-verification.md) cover CCH-41 to CCH-51. MVP v2 continues to supply real-use evidence.
 
 The original **First MVP: Persistent personal coach** project remains the live validation evidence stream through CCH-27/CCH-28. Linear is the delivery/roadmap cockpit. GitHub remains durable product/technical memory and implementation evidence.
 

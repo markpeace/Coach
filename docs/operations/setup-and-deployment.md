@@ -46,7 +46,7 @@ Apply additive repository migrations to the corresponding environment database b
 
 After deployment:
 
-1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.11.0`, the correct environment, `coaching: coach-connected-v4`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0007_trainerday_weeks.sql`. Check `weeklyCalendarSync` and `rideRetrieval` on both and `dailyRideCheckConfigured` in Production only. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
+1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.12.0`, the correct environment, `coaching: coach-connected-v5`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0007_trainerday_weeks.sql`. Check `weeklyCalendarSync` and `rideRetrieval` on both and `dailyRideCheckConfigured` in Production only. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
 2. `/today` redirects to `/login` without a household session.
 3. Valid household login sets an httpOnly cookie and reaches the app.
 4. Invalid bearer authentication returns 401 from `/api/v1/action`.
@@ -58,6 +58,10 @@ Check [personal trails](../product/personal-trails.md) through the authenticated
 ## Optional Strava connection
 
 Apply `0008_strava.sql` and `0009_strava_history.sql` in order with migration ledger entries. Verify `stravaAvailable` and `stravaHistoryAvailable` on both assigned origins and `dailyStravaCheckConfigured` only on Production. Check an unauthenticated GET to `/api/cron/strava` returns 401. Vercel calls it at 05:25 UTC with the existing Production `CRON_SECRET`. The app stores per-profile credentials entered through the browser. They do not belong in Vercel settings, Git, chat, or issue reports. Registration, consent and release acceptance are [separate steps](../architecture/strava-history.md).
+
+## Detailed cycling release
+
+Apply 0010_ride_detail.sql after 0009 with a restore point for each environment and the usual migration ledger. Verify rideDetail on both runtime health responses. No new secrets, scopes or cron. See [methods, continuity checks and rollback](../architecture/cycling-analysis.md).
 
 ## Production
 

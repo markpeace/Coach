@@ -10,6 +10,7 @@ import {
   tdRides as rides,
   tdDeliveries as sent,
   setActuals,
+  cyclingStreams as streams,
 } from "@/db/schema";
 import { planPayloadSchema, type CoachOperation } from "@/domain/contracts";
 import { offset } from "@/domain/everyday";
@@ -335,7 +336,17 @@ export async function ingest(tx: Tx, l: Link, items: Incoming[]) {
   }
 }
 
-function view(r: Ride, w: Workout | null) {
+const recording = { version: streams.version, info: streams.info, issue: streams.issue };
+const sameStart = and(
+  eq(streams.athleteId, rides.athleteId),
+  eq(streams.rideId, rides.id),
+  eq(streams.startAt, rides.startedAt),
+);
+function view(
+  r: Ride,
+  w: Workout | null,
+  detail: Pick<typeof streams.$inferSelect, "version" | "info" | "issue"> | null,
+) {
   return {
     rideId: r.id,
     rideVersion: r.version,
@@ -344,14 +355,24 @@ function view(r: Ride, w: Workout | null) {
     workoutId: r.workoutId,
     source: "TrainerDay",
     summary: r.result,
+    detail:
+      r.decision === "linked" || r.decision === "unplanned"
+        ? {
+            available: !!detail?.info,
+            detailVersion: detail?.version ?? 0,
+            step: detail?.info?.step,
+            issue: detail?.issue,
+          }
+        : undefined,
     session: w ? { title: w.effectivePrescription.title, manual: r.managedVersion === null } : null,
     comparison: w ? comparison(w.effectivePrescription, r.result) : null,
   };
 }
 export async function resultsFor(athleteId: string, from: string, to: string) {
   const rows = await db()
-    .select({ r: rides, w: workouts })
+    .select({ r: rides, w: workouts, detail: recording })
     .from(rides)
+    .leftJoin(streams, sameStart)
     .leftJoin(workouts, and(eq(rides.workoutId, workouts.id), eq(rides.athleteId, workouts.athleteId)))
     .where(
       and(
@@ -363,14 +384,15 @@ export async function resultsFor(athleteId: string, from: string, to: string) {
     )
     .orderBy(desc(rides.startedAt))
     .limit(250);
-  return rows.map(({ r, w }) => view(r, w));
+  return rows.map(({ r, w, detail }) => view(r, w, detail));
 }
 
 export async function inbox(l: Link, day?: string, rideId?: string) {
   const list = (queue: boolean) =>
     db()
-      .select({ r: rides, w: workouts })
+      .select({ r: rides, w: workouts, detail: recording })
       .from(rides)
+      .leftJoin(streams, sameStart)
       .leftJoin(workouts, and(eq(rides.workoutId, workouts.id), eq(rides.athleteId, workouts.athleteId)))
       .where(
         and(
@@ -387,8 +409,8 @@ export async function inbox(l: Link, day?: string, rideId?: string) {
   const choices = new Map(
     await Promise.all([...days].map(async (d) => [d, await candidates(db(), l.athleteId, d)] as const)),
   );
-  return [...pending, ...history].map(({ r, w }) => ({
-    ...view(r, w),
+  return [...pending, ...history].map(({ r, w, detail }) => ({
+    ...view(r, w, detail),
     choices: r.decision === "review" ? choices.get(r.day) : undefined,
   }));
 }

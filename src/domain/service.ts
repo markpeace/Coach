@@ -90,7 +90,7 @@ export async function executeOperation(input: unknown, calendarAllowed=true): Pr
     }
     case "trainerDay": {
       if(!calendarAllowed)throw new DomainError("AUTH","Use the Coach profile or chat to manage TrainerDay");
-      if(["setAutoWeeks","syncWeek","stopWeek","resolveCalendar"].includes(op.action))return idempotent(op,()=>trainerDay(op));
+      if(["setRideDetail","rideContext","forgetDetail","setAutoWeeks","syncWeek","stopWeek","resolveCalendar"].includes(op.action))return idempotent(op,()=>trainerDay(op));
       return trainerDay(op);
     }
     case "getEveryday": return everyday(op.athleteId,op.date);
@@ -162,7 +162,7 @@ export async function executeOperation(input: unknown, calendarAllowed=true): Pr
       const sets=ids.length?await db().select().from(setActuals).where(and(eq(setActuals.athleteId,op.athleteId),inArray(setActuals.workoutId,ids))):[];
       const strength=buildStrengthAnchors(recentWorkouts,sets).map(({exerciseName,latestSets,latestCompletedAt})=>({exerciseName,latestSets,latestCompletedAt}));
       const stravaFeed=calendarAllowed ? await stravaEvidence(op.athleteId,offset(op.weekStart,-14),offset(op.weekStart,-1)) : undefined;
-      return { schemaVersion: "1.1", stravaFeed, everyday:brief(period),strength, athleteId: op.athleteId, weekStart: op.weekStart, foundation, weeklyContext: week, recentActuals: recentWorkouts.map(w => ({ id: w.id, modality: w.modality, status: w.status, actual: w.actual, feedback: w.feedback, completedAt: w.completedAt })), recentMetrics, previousReview: latestReview[0] ?? null, activeObservations, missing: { review: !latestReview[0], actuals: recentWorkouts.length === 0, metrics: recentMetrics.length === 0 } };
+      return { schemaVersion: "1.1", rideResults:calendarAllowed?(await resultsFor(op.athleteId,offset(op.weekStart,-28),offset(op.weekStart,-1))).slice(0,8):undefined, stravaFeed, everyday:brief(period),strength, athleteId: op.athleteId, weekStart: op.weekStart, foundation, weeklyContext: week, recentActuals: recentWorkouts.map(w => ({ id: w.id, modality: w.modality, status: w.status, actual: w.actual, feedback: w.feedback, completedAt: w.completedAt })), recentMetrics, previousReview: latestReview[0] ?? null, activeObservations, missing: { review: !latestReview[0], actuals: recentWorkouts.length === 0, metrics: recentMetrics.length === 0 } };
     }
     case "createDraftPlan": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);

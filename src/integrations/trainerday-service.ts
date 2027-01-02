@@ -1,4 +1,5 @@
 import "server-only";
+import { details } from "./ride-detail";
 import { calendarAction, defaults } from "./trainerday-weeks";
 import { calendarHash } from "./trainerday-week-ride";
 import { permissions, rideAction } from "./trainerday-sync";
@@ -151,6 +152,12 @@ async function perform(op: Input): Promise<Record<string, unknown>> {
   if (action === "connect") fail("Check the current connection before changing riders");
   if (["weekStatus", "syncWeek", "setAutoWeeks", "stopWeek", "resolveCalendar"].includes(action))
     return calendarAction(link, op);
+  if (
+    ["setRideDetail", "enrichRide", "rideDetail", "rideTrends", "rideContext", "forgetDetail"].includes(
+      action,
+    )
+  )
+    return details(link, athlete.timezone, op);
   if (action === "connectRides") return ticket(athleteId, link.revision);
   if (["syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide"].includes(action))
     return rideAction(link, athlete.timezone, op);

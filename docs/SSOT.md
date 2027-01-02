@@ -21,6 +21,8 @@ If sources conflict, surface the conflict rather than silently choosing a lower-
 
 ## Current durable product memory
 
+- [Cycling recordings and coaching](architecture/cycling-analysis.md) covers the optional personal TrainerDay recording, analysis methods, uncertainty, chat access and release checks. It supersedes the original summary-only pilot boundary for expressly approved native recordings.
+
 - [Strava exercise history and measurements](architecture/strava-history.md) covers the independent personal trial, API restrictions, owner consent, recovery, overlap handling, chat and live acceptance. Only the Coach ledger owns prescriptions and native actuals.
 - [TrainerDay delivery and ride return](architecture/trainerday-preview.md) covers weekly consent, locking and syncing rides together, accepted changes, conflict review, provider verification, native summary retrieval, correction and debrief. A calendar event alone never counts as exercise.
 

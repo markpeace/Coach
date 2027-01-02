@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { RideChart } from "./ride-chart";
 import Link from "next/link";
 import type { CoachOperation } from "@/domain/contracts";
 import type { RideResult } from "@/db/schema";
@@ -7,6 +8,8 @@ import type { RideResult } from "@/db/schema";
 type Input = Extract<CoachOperation, { operation: "trainerDay" }>;
 export type SyncState = {
   enabled: boolean;
+  detailEnabled?: boolean;
+  detailVersion?: number;
   active: boolean;
   checking?: boolean;
   lastSuccess?: string;
@@ -15,6 +18,7 @@ export type SyncState = {
 export type Result = {
   rideId: string;
   rideVersion: number;
+  detail?: { available: boolean; detailVersion: number; issue?: string | null; step?: number };
   date: string;
   decision: string;
   summary: RideResult;
@@ -58,8 +62,10 @@ function Summary({ row }: { row: Result }) {
       </p>
       {c?.targetWatts != null && (
         <p className="muted">
-          Planned average {c.targetWatts} W{c.targetRpm != null ? " · " + c.targetRpm + " rpm" : ""}. Ride
-          averages can’t show how individual intervals went.
+          Planned average {c.targetWatts} W{c.targetRpm != null ? " · " + c.targetRpm + " rpm" : ""}.{" "}
+          {row.detail?.available
+            ? "Recording available at " + row.detail.step + "s resolution."
+            : "Only averages are available."}
         </p>
       )}
       {row.session?.manual && <p>Your own log and notes are still in place.</p>}
@@ -118,6 +124,10 @@ export function RideControls({
         action,
         rideId: row?.rideId,
         rideVersion: row?.rideVersion,
+        ...(action === "setRideDetail"
+          ? { accepted: true, detailEnabled: !state.detailEnabled, detailVersion: state.detailVersion }
+          : {}),
+        ...(action === "enrichRide" ? { accepted: true, detailVersion: row?.detail?.detailVersion } : {}),
         decision,
         target,
         idempotencyKey: crypto.randomUUID(),
@@ -127,7 +137,7 @@ export function RideControls({
         return;
       }
       set(
-        action === "resolveRide"
+        ["resolveRide", "setRideDetail", "enrichRide"].includes(action)
           ? await call({
               operation: "trainerDay",
               action: "rideReview",
@@ -147,7 +157,7 @@ export function RideControls({
       <h3>Completed rides</h3>
       <p aria-live="polite">
         {!state.enabled
-          ? "Allow Coach to retrieve new rides recorded in TrainerDay. Chat can use summary measures. No routes or files are kept."
+          ? "Allow Coach to retrieve new rides recorded in TrainerDay. You choose whether to keep detailed readings. Coach discards the original file and any route."
           : state.active
             ? preview
               ? "Preview checks on request."
@@ -181,6 +191,23 @@ export function RideControls({
           </>
         )}
       </div>
+      {state.enabled && state.detailVersion != null && (
+        <div style={{ marginBlock: 16 }}>
+          <h4>Ride recordings</h4>
+          <p className="muted">
+            Keep time, heart rate, power, cadence, speed and distance for new confirmed rides. Coach discards
+            routes and source files. Turning this off leaves saved readings available.
+          </p>
+          <button
+            type="button"
+            className="button secondary"
+            disabled={busy || !state.active}
+            onClick={() => run("setRideDetail")}
+          >
+            {state.detailEnabled ? "Stop saving readings" : "Save readings for new rides"}
+          </button>
+        </div>
+      )}
       {report.results?.length === 0 && (
         <p className="muted">
           No ride summaries yet. Save your ride in TrainerDay and check again after it syncs.
@@ -189,6 +216,27 @@ export function RideControls({
       {report.results?.map((row) => (
         <div key={row.rideId} style={{ paddingBlock: 16, borderBottom: "1px solid #ddd" }}>
           <Summary row={row} />
+          {row.detail?.issue && <p className="muted">{row.detail.issue}</p>}
+          {row.detail?.available ? (
+            <RideChart
+              key={athleteId + row.rideId + row.detail.detailVersion}
+              athleteId={athleteId}
+              rideId={row.rideId}
+              call={call}
+            />
+          ) : (
+            row.detail &&
+            state.active && (
+              <button
+                type="button"
+                className="button secondary"
+                disabled={busy}
+                onClick={() => run("enrichRide", row)}
+              >
+                Get readings for this ride
+              </button>
+            )
+          )}
           {row.decision === "review" ? (
             <>
               <p>

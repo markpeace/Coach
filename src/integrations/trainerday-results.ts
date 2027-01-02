@@ -23,6 +23,7 @@ const activity = z.object({
   maximumBpm: z.number().nullish(),
   averageRpm: z.number().nullish(),
   totalDistanceMeters: z.number().nullish(),
+  ftp: z.number().nullish(),
   rpe: z.number().nullish(),
 });
 const pageSchema = z.object({
@@ -37,6 +38,9 @@ const measure = (n: number | null | undefined, max: number, min = 1) =>
 export const cleanName = (s: string) => s.trim().toLocaleLowerCase("en-GB").replace(/\s+/g, " ");
 export type Incoming = {
   sourceKey: string;
+  // Provider UUID exists only while the authorized result page is in memory.
+  fileRef: string;
+  ftp: number | null;
   startedAt: Date;
   day: string;
   result: RideResult;
@@ -80,6 +84,8 @@ export async function readRides(access: Access, since: Date, until: Date, zone: 
       const metres = measure(a.totalDistanceMeters, 1500000);
       results.set(key, {
         sourceKey: key,
+        fileRef: a.id,
+        ftp: measure(a.ftp, 1000),
         startedAt,
         day: localClock(zone, startedAt).date,
         eventId: a.eventId == null ? undefined : String(a.eventId),

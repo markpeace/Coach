@@ -19,6 +19,8 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   });
   const { data } = await create.json();
   await page.evaluate((id) => localStorage.setItem("coach-athlete", id), data.id);
+  let recording = false,
+    detailEnabled = false;
   let automatic = false;
   let active = true,
     decision = "review";
@@ -86,7 +88,7 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
         value = {
           enabled: true,
           ready: connected,
-          rideSync: { enabled: true, active },
+          rideSync: { enabled: true, active, detailEnabled, detailVersion: 0 },
           weekCode: "setting",
           automatic,
           connected,
@@ -111,17 +113,42 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
           decision = "unplanned";
         }
         value = {
-          rideSync: { enabled: true, active },
+          rideSync: { enabled: true, active, detailEnabled, detailVersion: 0 },
           results: [
             {
               rideId: "ride",
               rideVersion: 1,
+              detail:
+                decision === "unplanned"
+                  ? { available: recording, detailVersion: recording ? 1 : 0, step: 1 }
+                  : undefined,
               date,
               decision,
               summary: { durationMinutes: 18, averagePower: 102, averageCadence: 77, averageHeartRate: null },
               choices: [{ title: "Easy spin", target, date }],
             },
           ],
+        };
+        break;
+      case "setRideDetail":
+        expect(op.accepted).toBe(true);
+        detailEnabled = op.detailEnabled;
+        value = { detailEnabled };
+        break;
+      case "enrichRide":
+        expect(op.accepted).toBe(true);
+        recording = true;
+        value = { saved: true };
+        break;
+      case "rideDetail":
+        value = {
+          data: {
+            binSeconds: 3,
+            bins: [
+              [0, 101, 120, 80, 95, null, 120, 120, 100, 102, []],
+              [3, 94, 124, 77, 95, null, 123, 125, 93, 95, []],
+            ],
+          },
         };
         break;
       case "setAutoWeeks":
@@ -199,6 +226,15 @@ test("Profile separates TrainerDay preview, approval, readback and disconnect", 
   await box.getByText("Check rides now").click();
   await box.getByText("Save as extra ride").click();
   await expect(box.getByRole("heading", { name: "Extra ride" })).toBeVisible();
+  await box.getByText("Save readings for new rides").click();
+  await expect(box.getByText("Stop saving readings")).toBeVisible();
+  await box.getByText("Get readings for this ride").click();
+  await box.getByText("Explore ride").click();
+  await expect(box.getByText(/120 bpm/)).toBeVisible();
+  await box.getByRole("slider").press("ArrowRight");
+  await expect(box.getByText(/124 bpm/)).toBeVisible();
+  expect(await box.evaluate((node) => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+  await box.getByText("Close chart").click();
   await box.getByText("Pause retrieval").click();
   await expect(box.getByText("Resume retrieval")).toBeVisible();
   await box.getByText("Resume retrieval").click();

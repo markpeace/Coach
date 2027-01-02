@@ -1,3 +1,4 @@
+import {querySchema,annotationSchema,zoneSchema} from "@/cycling/model";
 import { rideSchema, rideSeconds } from "./cycling";
 import {entrySchema} from "./everyday";
 import { z } from "zod";
@@ -131,12 +132,19 @@ export const operationSchema = z.discriminatedUnion("operation", [
   z.object({
     operation: z.literal("trainerDay"),
     action: z.enum(["status", "connect", "disconnect", "preview", "send", "check", "connectRides", "syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide",
+      "setRideDetail","enrichRide","rideDetail","rideTrends","rideContext","forgetDetail",
       "setAutoWeeks", "weekStatus", "syncWeek", "stopWeek", "resolveCalendar"]),
     week: z.strictObject({planId:uuid,version:z.int().positive()}).optional(),
     automatic: z.boolean().optional(),
     accepted: z.literal(true).optional(),
     resolution: z.enum(["remove","overwrite"]).optional(),
     rideId: uuid.optional(),
+    detailVersion:z.int().nonnegative().optional(),
+    detailEnabled:z.boolean().optional(),
+    zones:zoneSchema.optional(),
+    query:querySchema.optional(),
+    annotations:z.array(annotationSchema).max(16).optional(),
+    refreshDetail:z.boolean().optional(),
     rideVersion: z.int().positive().optional(),
     decision: z.enum(["link","unplanned","ignore","reopen"]).optional(),
     confirm: z.string().max(128).optional(),

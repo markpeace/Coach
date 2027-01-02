@@ -5,6 +5,7 @@ import { athletes, tdLinks, tdSync as sync } from "@/db/schema";
 import { DomainError } from "@/domain/invariants";
 import { fail, session, type Link } from "./trainerday-oauth";
 import { inbox, ingest, resolve, type Input } from "./trainerday-ledger";
+import { autoCollect } from "./trainerday-files";
 import { readRides } from "./trainerday-results";
 
 const scope = (l: Link) => and(eq(sync.athleteId, l.athleteId), eq(sync.revision, l.revision));
@@ -14,6 +15,10 @@ export async function permissions(l: Link) {
   return s
     ? {
         enabled: true,
+        detailEnabled: !!s.detailSince,
+        detailSince: s.detailSince,
+        detailVersion: s.detailRevision,
+        zones: s.detailZones,
         active: s.active,
         since: s.since,
         lastSuccess: s.checkedAt,
@@ -45,7 +50,7 @@ export async function syncOnce(l: Link, zone: string, automatic = false) {
     const start = new Date(Math.max(+claim.since, +(claim.checkedAt ?? claim.since) - 7 * day));
     const until = new Date(Math.min(+now, +start + 15 * day));
     const { items, skipped } = await readRides(access, start, until, zone);
-    return await db().transaction(async (tx) => {
+    const state = await db().transaction(async (tx) => {
       const [rider] = await tx
         .select()
         .from(athletes)
@@ -63,6 +68,15 @@ export async function syncOnce(l: Link, zone: string, automatic = false) {
       await tx.update(sync).set({ checkedAt: until, lease: null, issue }).where(owned);
       return issue ? "incomplete" : "checked";
     });
+    if (state !== "cancelled" && claim.detailSince) {
+      // The summary is committed independently, even when file download fails.
+      try {
+        await autoCollect(l, claim, items, access);
+      } catch {
+        return "incomplete";
+      }
+    }
+    return state;
   } catch (e) {
     const issue =
       e instanceof DomainError
@@ -104,7 +118,7 @@ export async function rideAction(l: Link, zone: string, op: Input) {
     rideSync: await permissions(l),
     results: await inbox(l, op.calendarDate, op.rideId),
     coverage:
-      "TrainerDay summaries only. Power and cadence targets are time-weighted plan estimates. Interval compliance, pauses, sensor coverage and recovery are unknown. End times are approximate. Empty or stale results do not mean a missed ride.",
+      "These are TrainerDay summaries. Use rideDetail for a saved recording before interpreting intervals, sensor coverage or recovery. Power and cadence targets are time-weighted plan estimates. End times are approximate. Empty or stale results do not mean a missed ride.",
   };
 }
 
