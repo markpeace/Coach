@@ -32,6 +32,8 @@ import type { Journal } from "@/domain/journal";
 import { activities } from "@/domain/stamps";
 import type { Athlete } from "./app-shell";
 import { StampBook, Sheet, dayLabel } from "./stamp-book";
+import { StravaCards } from "./strava-panel";
+import type { StravaEvidence } from "@/domain/strava-evidence";
 import { RideCards, RideCheck, type Result } from "./ride-results";
 import { Landscape } from "./landscape";
 import { WorkoutText } from "./adapt-session";
@@ -49,6 +51,7 @@ type TodayData = {
   date: string;
   sessions: TodayEntry[];
   rideResults?: Result[];
+  stravaFeed?: StravaEvidence;
   checkRides?: boolean;
   missing?: string;
   journal: Journal;
@@ -588,6 +591,7 @@ export function DailyJournal({ data, error, athlete, date, setDate, book, call, 
           <Week date={date} now={now} days={journal.days} setDate={setDate} />
           {day.checkRides && date===now && <RideCheck athleteId={athlete.id} refresh={refresh} call={call as unknown as React.ComponentProps<typeof RideCheck>["call"]}/>}
           <RideCards rows={day.rideResults}/>
+          <StravaCards feed={day.stravaFeed}/>
           <div className="day-stack" id="training">
             {day.sessions.map((item) => (
               <Session item={item} key={item.plan.id + ":" + item.session.key} />

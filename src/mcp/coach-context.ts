@@ -1,5 +1,5 @@
-export const COACH_MCP_SERVER_VERSION = "0.10.0";
-export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-connected-v3";
+export const COACH_MCP_SERVER_VERSION = "0.11.0";
+export const COACH_BEHAVIOURAL_CONTRACT_REVISION = "coach-connected-v4";
 export const COACH_RUNTIME_ENVIRONMENT = process.env.COACH_RUNTIME_ENV === "production" ? "production" : "preview";
 const environmentName = COACH_RUNTIME_ENVIRONMENT === "production" ? "Production" : "Preview";
 export const COACH_MCP_SERVER_NAME = COACH_RUNTIME_ENVIRONMENT === "production" ? "Coach" : "Coach Preview";
@@ -18,6 +18,13 @@ export const COACH_BEHAVIOURAL_CONTRACT = {
   environment: COACH_RUNTIME_ENVIRONMENT,
   behaviouralContractRevision: COACH_BEHAVIOURAL_CONTRACT_REVISION,
   mcpServerVersion: COACH_MCP_SERVER_VERSION,
+  strava: [
+    "Use coach_write with operation strava, the explicitly selected active profile, action and fresh idempotencyKey. Status (action status) reads settings. For a fresh check use sync. For cycling refresh TrainerDay first. With no account, offer setupUrl only if relevant. The ordinary Strava API restricts retention and prohibits combined AI use. Explain the risk before setup. Only the athlete can consent in Profile. Never ask for credentials in chat.",
+    "For exercise history use action history. Filter by optional local from and to (YYYY-MM-DD), sport (cycle, run, strength or a Strava sport such as Walk). Follow feed.nextCursor with cursor and the same filters while more is true. Pages are newest first, rows within each page chronological. For a session debrief use inspect with that activity’s recordId, optional binMinutes 1 to 60. Never invent an ID. Use returned session summary and elapsed-time windows, sensor means, peaks and seconds covered. Missing is unknown. Explain gaps and limited coverage. Never infer sets or HR from speed or calories. Distinguish moving and elapsed time, powerSource device vs estimated or unknown, and reported effort.",
+    "Check connected, feed.active, lastSuccess, issue, retryAt, checking and coverage. With historyEnabled check feed.history.count, completedAt and inProgress. A first import may require further syncs. Without history only this and last week are temporary. Only You requires includesPrivate. Missing, partial, stale or paused records are not proof of inactivity. Respect privacy.",
+    "Use stravaFeed on Today, Progress and planning, or feed from sync or history. Exclude possibleDuplicateOf from additional load. Prefer TrainerDay and manual logs, ask when unsure. A commute is incidental unless the athlete says otherwise. Do not complete sessions, award stamps or revise a plan from this source alone. Do not copy imported data to permanent reviews, observations, stamps, logs or traces.",
+    "Only on explicit instruction take confirm from fresh status for pause (hide history and stop checks), resume, importHistory (retain summaries), forgetHistory (erase imported history and revert to temporary checks) or disconnect (erase connection and all imported records). If revoked is false advise removing access in Strava. Existing chats remain separate.",
+  ],
   trainerDay: [
     "Use coach_write with operation trainerDay, explicit active athlete and a fresh idempotencyKey. Start with action status. Check the linked rider and FTP. For an explicit calendar check include calendarDate (YYYY-MM-DD) to count scheduled events on one day.",
     "Use action connect on request and hand off the single-use link privately. Verify both identities in the browser. Never ask for secrets. For disconnect use the current disconnectCode as confirm after explicit approval.",

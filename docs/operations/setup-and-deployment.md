@@ -46,7 +46,7 @@ Apply additive repository migrations to the corresponding environment database b
 
 After deployment:
 
-1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.10.0`, the correct environment, `coaching: coach-connected-v3`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0007_trainerday_weeks.sql`. Check `weeklyCalendarSync` and `rideRetrieval` on both and `dailyRideCheckConfigured` in Production only. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
+1. `/api/v1/health` returns `service: coach`, `status: ok`, `version: 0.11.0`, the correct environment, `coaching: coach-connected-v4`, `everyday: true`, `journal: true` and `trails: true` and `trainerDayConfigured: true` on the owner aliases after `0007_trainerday_weeks.sql`. Check `weeklyCalendarSync` and `rideRetrieval` on both and `dailyRideCheckConfigured` in Production only. See the [TrainerDay configuration and recovery instructions](../architecture/trainerday-preview.md). See [release checks](everyday-verification.md).
 2. `/today` redirects to `/login` without a household session.
 3. Valid household login sets an httpOnly cookie and reaches the app.
 4. Invalid bearer authentication returns 401 from `/api/v1/action`.
@@ -54,6 +54,10 @@ After deployment:
 6. The Playwright MVP loop passes at mobile and desktop widths on a disposable local database. Never point fixture tests at an owner environment.
 
 Check [personal trails](../product/personal-trails.md) through the authenticated plugin as well as the web boundary. Calendar delivery never creates a stamp or completed workout.
+
+## Optional Strava connection
+
+Apply `0008_strava.sql` and `0009_strava_history.sql` in order with migration ledger entries. Verify `stravaAvailable` and `stravaHistoryAvailable` on both assigned origins and `dailyStravaCheckConfigured` only on Production. Check an unauthenticated GET to `/api/cron/strava` returns 401. Vercel calls it at 05:25 UTC with the existing Production `CRON_SECRET`. The app stores per-profile credentials entered through the browser. They do not belong in Vercel settings, Git, chat, or issue reports. Registration, consent and release acceptance are [separate steps](../architecture/strava-history.md).
 
 ## Production
 

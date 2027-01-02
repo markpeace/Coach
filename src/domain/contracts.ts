@@ -122,6 +122,13 @@ const withAthlete = z.object({ athleteId: uuid });
 const withIdempotency = z.object({ idempotencyKey: z.string().min(8).max(200) });
 export const operationSchema = z.discriminatedUnion("operation", [
   z.object({
+    operation: z.literal("strava"),
+    action: z.enum(["status","sync","pause","resume","disconnect","importHistory","forgetHistory","history","inspect"]),
+    recordId: uuid.optional(), cursor: uuid.optional(), sport: z.string().regex(/^[A-Za-z]{2,40}$/).optional(),
+    binMinutes:z.int().min(1).max(60).optional(),
+    from: isoDate.optional(), to: isoDate.optional(), confirm: z.string().max(40).optional(),
+  }).merge(withAthlete).merge(withIdempotency),
+  z.object({
     operation: z.literal("trainerDay"),
     action: z.enum(["status", "connect", "disconnect", "preview", "send", "check", "connectRides", "syncRides", "rideReview", "pauseRides", "resumeRides", "resolveRide",
       "setAutoWeeks", "weekStatus", "syncWeek", "stopWeek", "resolveCalendar"]),

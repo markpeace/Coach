@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { RideCards } from "./ride-results";
+import { StravaPanel, StravaCards } from "./strava-panel";
 import { TrainerDayPanel } from "./trainerday-panel";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AppShell, type Athlete } from "./app-shell";
@@ -568,6 +569,7 @@ function AthleteView({
         )}
       </section>
       {athleteId && data?.athlete?.id===athleteId && <TrainerDayPanel key={athleteId} athleteId={athleteId} call={action} />}
+      {athleteId && data?.athlete?.id===athleteId && <StravaPanel key={athleteId} athleteId={athleteId} call={action} />}
       {everyday}
       <div className="settings">
         <details className="card" open={!athleteId}>
@@ -1770,6 +1772,7 @@ function ProgressView({
       </section>
       {everyday}
       <RideCards rows={data?.rideResults}/>
+      <StravaCards feed={data?.stravaFeed}/>
       <div className="stack">
         {latest && (
           <section className="card">

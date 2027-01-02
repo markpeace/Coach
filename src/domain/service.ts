@@ -1,4 +1,5 @@
 import "server-only";
+import { strava, evidence as stravaEvidence } from "@/integrations/strava-sync";
 import { tdSync, tdLinks, tdWeeks } from "@/db/schema";
 import { enabled, production } from "@/integrations/trainerday-oauth";
 import { resultsFor } from "@/integrations/trainerday-ledger";
@@ -83,6 +84,10 @@ function sessionFrom(payload: unknown, key: string) {
 export async function executeOperation(input: unknown, calendarAllowed=true): Promise<Result> {
   const op = operationSchema.parse(input);
   switch (op.operation) {
+    case "strava": {
+      if(!calendarAllowed)throw new DomainError("AUTH","Use your Coach profile or chat to check Strava");
+      return strava(op);
+    }
     case "trainerDay": {
       if(!calendarAllowed)throw new DomainError("AUTH","Use the Coach profile or chat to manage TrainerDay");
       if(["setAutoWeeks","syncWeek","stopWeek","resolveCalendar"].includes(op.action))return idempotent(op,()=>trainerDay(op));
@@ -156,7 +161,8 @@ export async function executeOperation(input: unknown, calendarAllowed=true): Pr
       const ids=recentWorkouts.filter(w=>w.status==="completed"&&w.modality==="strength").map(w=>w.id);
       const sets=ids.length?await db().select().from(setActuals).where(and(eq(setActuals.athleteId,op.athleteId),inArray(setActuals.workoutId,ids))):[];
       const strength=buildStrengthAnchors(recentWorkouts,sets).map(({exerciseName,latestSets,latestCompletedAt})=>({exerciseName,latestSets,latestCompletedAt}));
-      return { schemaVersion: "1.1", everyday:brief(period),strength, athleteId: op.athleteId, weekStart: op.weekStart, foundation, weeklyContext: week, recentActuals: recentWorkouts.map(w => ({ id: w.id, modality: w.modality, status: w.status, actual: w.actual, feedback: w.feedback, completedAt: w.completedAt })), recentMetrics, previousReview: latestReview[0] ?? null, activeObservations, missing: { review: !latestReview[0], actuals: recentWorkouts.length === 0, metrics: recentMetrics.length === 0 } };
+      const stravaFeed=calendarAllowed ? await stravaEvidence(op.athleteId,offset(op.weekStart,-14),offset(op.weekStart,-1)) : undefined;
+      return { schemaVersion: "1.1", stravaFeed, everyday:brief(period),strength, athleteId: op.athleteId, weekStart: op.weekStart, foundation, weeklyContext: week, recentActuals: recentWorkouts.map(w => ({ id: w.id, modality: w.modality, status: w.status, actual: w.actual, feedback: w.feedback, completedAt: w.completedAt })), recentMetrics, previousReview: latestReview[0] ?? null, activeObservations, missing: { review: !latestReview[0], actuals: recentWorkouts.length === 0, metrics: recentMetrics.length === 0 } };
     }
     case "createDraftPlan": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
@@ -232,10 +238,11 @@ export async function executeOperation(input: unknown, calendarAllowed=true): Pr
       const parsed = weekPlans.map(row=>({plan:row.plan, payload:planPayloadSchema.parse(row.payload)}));
       const matchingPlans = parsed.filter(row=>row.payload.sessions.some(s=>s.date===op.date));
       const checkRides=enabled() && production() && !!(await db().select({active:tdSync.active}).from(tdSync).where(eq(tdSync.athleteId,op.athleteId)))[0]?.active;
+      const stravaFeed=calendarAllowed ? await stravaEvidence(op.athleteId,op.date,op.date) : undefined;
       const rideResults=await resultsFor(op.athleteId,op.date,op.date);
       const journalData=await journal(dayInfo,parsed.flatMap(p=>p.payload.sessions.map(s=>({date:s.date,title:s.title,draft:p.plan.status==="draft"}))));
       if (!matchingPlans.length) {
-        return { checkRides, rideResults, journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
+        return { checkRides, rideResults, stravaFeed, journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, sessions: [], session: null, missing: "No session planned for this date" };
       }
 
       const dayWorkouts = await db().select().from(workouts).where(and(
@@ -251,7 +258,7 @@ export async function executeOperation(input: unknown, calendarAllowed=true): Pr
           adapted: plan.baselineVersion !== null && plan.version !== plan.baselineVersion,
         })));
       // Keep the single-session fields for existing web and conversational clients.
-      return { checkRides, rideResults, journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
+      return { checkRides, rideResults, stravaFeed, journal:journalData, everyday:dayInfo, athleteId: op.athleteId, date: op.date, ...sessions[0], sessions };
     }
     case "createExercise": return idempotent(op, async () => {
       await ensureAthlete(op.athleteId);
@@ -359,6 +366,7 @@ export async function executeOperation(input: unknown, calendarAllowed=true): Pr
       return {
         everyday:brief(await everyday(op.athleteId,op.periodStart)),
         rideResults: await resultsFor(op.athleteId,op.periodStart,op.periodEnd),
+        stravaFeed: calendarAllowed ? await stravaEvidence(op.athleteId,op.periodStart,op.periodEnd) : undefined,
         schemaVersion: "1.1",
         athleteId: op.athleteId,
         period: { start: op.periodStart, end: op.periodEnd },

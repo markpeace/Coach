@@ -261,3 +261,45 @@ export const tdRides = pgTable("trainerday_rides", {
   managedVersion: integer("managed_version"),
   version: integer("version").notNull().default(1),
 },t=>[uniqueIndex("trainerday_ride_unique").on(t.athleteId,t.account,t.sourceKey),index("trainerday_ride_day").on(t.athleteId,t.day)]);
+
+export const stravaPairings = pgTable("strava_pairings", {
+  athleteId: uuid("athlete_id").primaryKey().references(() => athletes.id, {onDelete:"cascade"}),
+  challenge: text("challenge").notNull().unique(),
+  browserHash: text("browser_hash").notNull(),
+  phase: text("phase").notNull(),
+  box: text("box").notNull(),
+  expiresAt: timestamp("expires_at",{withTimezone:true}).notNull(),
+});
+export const stravaLinks = pgTable("strava_links", {
+  athleteId: uuid("athlete_id").primaryKey().references(() => athletes.id, {onDelete:"cascade"}),
+  account: text("account").notNull().unique(),
+  revision: uuid("revision").notNull().defaultRandom(),
+  grantBox: text("grant_box").notNull(),
+  active: boolean("active").notNull().default(true),
+  lease: uuid("lease"),
+  attemptedAt: timestamp("attempted_at",{withTimezone:true}),
+  checkedAt: timestamp("checked_at",{withTimezone:true}),
+  retryAt: timestamp("retry_at",{withTimezone:true}),
+  issue: text("issue"),
+  cacheBox: text("cache_box"),
+  includePrivate: boolean("include_private").notNull().default(false),
+  historyEnabled: boolean("history_enabled").notNull().default(false),
+  scanId: uuid("scan_id"),
+  scanBefore: timestamp("scan_before",{withTimezone:true}),
+  scanPage: integer("scan_page").notNull().default(1),
+  fullCheckedAt: timestamp("full_checked_at",{withTimezone:true}),
+  connectedAt: timestamp("connected_at",{withTimezone:true}).notNull().defaultNow(),
+});
+
+export const stravaHistory = pgTable("strava_history", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  athleteId: uuid("athlete_id").notNull().references(() => stravaLinks.athleteId, {onDelete:"cascade"}),
+  sourceKey: text("source_key").notNull(),
+  sportKey: text("sport_key").notNull(),
+  kindKey: text("kind_key").notNull(),
+  startedAt: timestamp("started_at",{withTimezone:true}).notNull(),
+  day: date("day").notNull(),
+  box: text("box").notNull(),
+  seenIn: uuid("seen_in").notNull(),
+},t=>[uniqueIndex("strava_history_athlete_id_source_key_key").on(t.athleteId,t.sourceKey),
+  index("strava_history_date").on(t.athleteId,t.day,t.startedAt,t.id)]);

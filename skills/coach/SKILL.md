@@ -3,7 +3,7 @@ name: coach
 description: Coach a selected athlete using the private Coach MCP app and durable athlete ledger. Use for athlete onboarding, weekly planning, plan revision and locking, workout execution/reflection, evidence handling, progress review, and next-week coaching. Prefer natural conversation, minimal trusted context reads, explicit athlete scope, evidence-grounded decisions, and durable writes only for facts or accepted coaching state that should persist.
 metadata:
   product: coach
-  version: "0.10.0"
+  version: "0.11.0"
 ---
 
 # Coach operating skill (distribution/reference form)
@@ -173,6 +173,10 @@ Use the server’s everyday entry guide for unplanned movement, deliberate rest 
 ## Personal stamp trails
 
 Follow the live stampCoaching and everydayEntryGuide in coach_get_context. The conversational Coach invents the theme, criterion, art and inscription. Offer one optional invitation at a time and adapt it using the person’s feedback. Keep quiet connections a surprise. Use saveEveryday for trail, stamp, motivation and recognition. Check current athlete evidence before awarding and the book before celebrating. An experiment can count even when the person dislikes it. Never turn food, weight, drinks, exercise volume or consecutive days into the price of a stamp. Use coach_get_stamp where supported or read the title, description and inscription from coach_get_today. The full interaction works in chat, including pause, close, correction and withdrawal.
+
+## Other recent activities
+
+Follow the current Strava guidance from Coach. Explain the ordinary API restrictions on retention, combining data and AI before setup. Only the athlete can consent to history and Only You access in Profile. Never ask for credentials in chat. Use coach_write with operation strava, explicit athleteId and a fresh idempotencyKey. Sync TrainerDay before checking rides. Use status, sync, history (local from, to, sport and cursor) and inspect (recordId and optional binMinutes). Check coverage, completion, freshness, source, measured seconds and overlaps. Missing data is unknown. Do not count possible duplicates, infer sets, complete planned sessions or copy imported records into other stores. Pause, resume, importHistory, forgetHistory and disconnect require explicit instruction and the current status confirmation.
 
 ## TrainerDay weekly programme
 
